@@ -1,7 +1,7 @@
 module gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service
 
 go 1.24.0
-
+ 
 toolchain go1.24.1
 
 require (
