@@ -12,6 +12,10 @@ variables:
   GOOS: "linux"
   GOARCH: "amd64"
 
+  DOCKER_HOST: tcp://docker:2375
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: ""
+
 test:
   stage: test
   image: golang:1.24-alpine
@@ -29,11 +33,13 @@ build:
   stage: build
   image: docker:27.0.2
   services:
-    - docker:dind
+    - name: docker:dind
+      command: ["--tls=false"]
   tags:
     - shared
     - docker
   script:
+    - docker info
     - docker build -t $DOCKER_IMAGE:$IMAGE_TAG -f Dockerfile .
   artifacts:
     paths:
@@ -45,7 +51,8 @@ push:
   stage: push
   image: docker:27.0.2
   services:
-    - docker:dind
+    - name: docker:dind
+      command: ["--tls=false"]
   tags:
     - shared
     - docker
