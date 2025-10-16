@@ -16,13 +16,32 @@ variables:
   DOCKER_DRIVER: overlay2
   DOCKER_TLS_CERTDIR: ""
 
-test:
+# Задача для user-service
+test:user-service:
   stage: test
   image: golang:1.24-alpine
   tags:
     - shared
     - docker
   script:
+    - echo "--- Testing user-service ---"
+    - cd user-service
+    - go mod download
+    - go test ./... -v
+  only:
+    - merge_requests
+    - main
+
+# Задача для file-storage-service
+test:file-storage-service:
+  stage: test
+  image: golang:1.24-alpine
+  tags:
+    - shared
+    - docker
+  script:
+    - echo "--- Testing file-storage-service ---"
+    - cd file-storage-service
     - go mod download
     - go test ./... -v
   only:
