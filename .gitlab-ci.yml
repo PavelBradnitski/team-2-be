@@ -48,7 +48,7 @@ test:file-storage-service:
     - merge_requests
     - main
 
-build:
+build:user-service:
   stage: build
   image: docker:27.0.2
   services:
@@ -58,11 +58,25 @@ build:
     - shared
     - docker
   script:
+    - cd user-service 
     - docker info
-    - docker build -t $DOCKER_IMAGE:$IMAGE_TAG -f Dockerfile .
-  artifacts:
-    paths:
-      - be-app
+    - docker build -t $CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA -f Dockerfile . 
+  only:
+    - main
+
+build:file-storage-service:
+  stage: build
+  image: docker:27.0.2
+  services:
+    - name: docker:dind
+      command: ["--tls=false"]
+  tags:
+    - shared
+    - docker
+  script:
+    - cd file-storage-service 
+    - docker info
+    - docker build -t $CI_REGISTRY_IMAGE/file-storage-service:$CI_COMMIT_SHORT_SHA -f Dockerfile .
   only:
     - main
 
