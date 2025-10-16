@@ -26,7 +26,7 @@ VALUES (
     'admin@example.com',
     '$2a$10$KtgwjGDg0XAQZ/X2KNP0u.TZjgqLbACcmVl6hXQWZgjwkaPhjOT0K',
     'Администратор',
-    'Confirmed', 
+    'Confirmed',
     NOW(),
     NOW()
 );
