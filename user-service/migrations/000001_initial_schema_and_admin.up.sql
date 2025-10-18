@@ -1,5 +1,5 @@
 -- Создаем кастомные типы для ролей и статусов
-CREATE TYPE user_role AS ENUM ('Администратор', 'HR-специалист', 'Менеджер', 'Специалист');
+CREATE TYPE user_role AS ENUM ('admin', 'hr', 'manager', 'specialist');
 CREATE TYPE user_status AS ENUM ('PendingConfirmation', 'Confirmed');
 
 -- Создаем таблицу пользователей
@@ -25,7 +25,7 @@ VALUES (
     'User',
     'admin@example.com',
     '$2a$10$KtgwjGDg0XAQZ/X2KNP0u.TZjgqLbACcmVl6hXQWZgjwkaPhjOT0K',
-    'Администратор',
+    'admin',
     'Confirmed',
     NOW(),
     NOW()

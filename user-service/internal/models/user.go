@@ -8,10 +8,10 @@ import (
 type UserRole string
 
 const (
-	RoleAdmin      UserRole = "Администратор"
-	RoleHR         UserRole = "HR-специалист"
-	RoleManager    UserRole = "Менеджер"
-	RoleSpecialist UserRole = "Специалист"
+	RoleAdmin      UserRole = "admin"
+	RoleHR         UserRole = "hr"
+	RoleManager    UserRole = "manager"
+	RoleSpecialist UserRole = "specialist"
 )
 
 // UserStatus определяет статус аккаунта пользователя.
