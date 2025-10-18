@@ -1,0 +1,124 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/models"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// PostgresRepository теперь хранит пул соединений pgx
+type PostgresRepository struct {
+	pool *pgxpool.Pool
+}
+
+// NewPostgresRepository принимает *pgxpool.Pool
+func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
+	return &PostgresRepository{pool: pool}
+}
+
+func (r *PostgresRepository) Create(ctx context.Context, doc *models.Document) (int64, error) {
+	query := `INSERT INTO documents (title, author_id, category, visible_to, file_id, created_at)
+              VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`
+
+	var docID int64
+	// Используем pool.QueryRow
+	err := r.pool.QueryRow(ctx, query,
+		doc.Title, doc.AuthorID, doc.Category, doc.VisibleTo, doc.FileID, doc.CreatedAt,
+	).Scan(&docID)
+	if err != nil {
+		return 0, fmt.Errorf("repository.Create: %w", err)
+	}
+	return docID, nil
+}
+
+func (r *PostgresRepository) GetWithFilters(ctx context.Context, params GetDocumentsParams) ([]models.Document, error) {
+	baseQuery := `SELECT id, title, author_id, category, visible_to, file_id, created_at FROM documents`
+	var conditions []string
+	var args []interface{}
+	argID := 1
+
+	if params.SearchTerm != nil && *params.SearchTerm != "" {
+		conditions = append(conditions, fmt.Sprintf("title ILIKE $%d", argID))
+		args = append(args, "%"+*params.SearchTerm+"%")
+		argID++
+	}
+
+	if len(params.VisibleTo) > 0 {
+		conditions = append(conditions, fmt.Sprintf("(cardinality(visible_to) = 0 OR visible_to && $%d)", argID))
+		args = append(args, params.VisibleTo)
+		argID++
+	}
+
+	if len(conditions) > 0 {
+		baseQuery += " WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	if params.SortBy != "" {
+		baseQuery += fmt.Sprintf(" ORDER BY %s %s", params.SortBy, params.SortOrder)
+	} else {
+		baseQuery += " ORDER BY created_at DESC"
+	}
+
+	rows, err := r.pool.Query(ctx, baseQuery, args...)
+	if err != nil {
+		return nil, fmt.Errorf("repository.GetWithFilters query: %w", err)
+	}
+	defer rows.Close()
+
+	documents, err := pgx.CollectRows(rows, pgx.RowToStructByName[models.Document])
+	if err != nil {
+		return nil, fmt.Errorf("repository.GetWithFilters scan: %w", err)
+	}
+
+	return documents, nil
+}
+
+func (r *PostgresRepository) GetByID(ctx context.Context, id int64) (*models.Document, error) {
+	query := `SELECT id, title, author_id, category, visible_to, file_id, created_at
+	          FROM documents WHERE id = $1`
+
+	rows, err := r.pool.Query(ctx, query, id)
+	if err != nil {
+		return nil, fmt.Errorf("repository.GetByID query: %w", err)
+	}
+
+	doc, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Document])
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrDocumentNotFound
+		}
+		return nil, fmt.Errorf("repository.GetByID scan: %w", err)
+	}
+	return &doc, nil
+}
+
+func (r *PostgresRepository) Update(ctx context.Context, doc *models.Document) error {
+	query := `UPDATE documents SET title = $1, category = $2, visible_to = $3 WHERE id = $4`
+
+	res, err := r.pool.Exec(ctx, query, doc.Title, doc.Category, doc.VisibleTo, doc.ID)
+	if err != nil {
+		return fmt.Errorf("repository.Update: %w", err)
+	}
+	if res.RowsAffected() == 0 {
+		return ErrDocumentNotFound
+	}
+	return nil
+}
+
+func (r *PostgresRepository) Delete(ctx context.Context, id int64) error {
+	query := `DELETE FROM documents WHERE id = $1`
+	res, err := r.pool.Exec(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("repository.Delete: %w", err)
+	}
+	if res.RowsAffected() == 0 {
+		return ErrDocumentNotFound
+	}
+	return nil
+}

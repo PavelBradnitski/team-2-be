@@ -1,0 +1,292 @@
+basePath: /api
+definitions:
+  dto.CreateDocumentInput:
+    properties:
+      category:
+        example: Отчеты
+        type: string
+      file_id:
+        example: uuid-goes-here
+        type: string
+      title:
+        example: Квартальный отчет
+        type: string
+      visible_to:
+        example:
+        - Администраторы
+        - Менеджеры
+        items:
+          type: string
+        type: array
+    required:
+    - category
+    - file_id
+    - title
+    type: object
+  dto.PatchDocumentInput:
+    properties:
+      category:
+        example: Секретные отчеты
+        type: string
+      title:
+        example: Супер новый отчет
+        type: string
+      visible_to:
+        example:
+        - Администраторы
+        items:
+          type: string
+        type: array
+    type: object
+  dto.UpdateDocumentInput:
+    properties:
+      category:
+        example: Архивные отчеты
+        type: string
+      title:
+        example: Новый квартальный отчет
+        type: string
+      visible_to:
+        example:
+        - Администраторы
+        items:
+          type: string
+        type: array
+    required:
+    - category
+    - title
+    type: object
+  handler.CreateResponse:
+    properties:
+      id:
+        example: 1
+        type: integer
+    type: object
+  handler.ErrorResponse:
+    properties:
+      error:
+        example: Invalid document ID
+        type: string
+    type: object
+  handler.SuccessResponse:
+    properties:
+      message:
+        example: Document updated successfully
+        type: string
+    type: object
+  models.Document:
+    properties:
+      author_id:
+        example: 101
+        type: integer
+      category:
+        example: Отчеты
+        type: string
+      created_at:
+        example: "2025-10-16T15:04:05Z"
+        type: string
+      file_id:
+        example: uuid-goes-here
+        type: string
+      id:
+        example: 1
+        type: integer
+      title:
+        example: Квартальный отчет
+        type: string
+      visible_to:
+        example:
+        - Администраторы
+        - Менеджеры
+        items:
+          type: string
+        type: array
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: support@swagger.io
+    name: API Support
+    url: http://www.swagger.io/support
+  description: This is a service for managing documents.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  termsOfService: http://swagger.io/terms/
+  title: Document Service API
+  version: "1.0"
+paths:
+  /documents:
+    get:
+      description: Get a list of documents with optional filtering, sorting, and searching
+      parameters:
+      - description: Search term in document title
+        in: query
+        name: search
+        type: string
+      - collectionFormat: multi
+        description: Filter by user roles
+        in: query
+        items:
+          type: string
+        name: visible_to
+        type: array
+      - description: Field to sort by (title, created_at, category)
+        in: query
+        name: sort_by
+        type: string
+      - description: Sort order (asc, desc)
+        in: query
+        name: sort_order
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Document'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: List documents
+      tags:
+      - documents
+    post:
+      consumes:
+      - application/json
+      description: Adds a new document to the system
+      parameters:
+      - description: Document Info
+        in: body
+        name: document
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateDocumentInput'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/handler.CreateResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Create a new document
+      tags:
+      - documents
+  /documents/{id}:
+    delete:
+      description: Deletes a document by its ID
+      parameters:
+      - description: Document ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Delete a document
+      tags:
+      - documents
+    patch:
+      consumes:
+      - application/json
+      description: Updates one or more fields of a document
+      parameters:
+      - description: Document ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields to Update
+        in: body
+        name: document
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PatchDocumentInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Partially update a document
+      tags:
+      - documents
+    put:
+      consumes:
+      - application/json
+      description: Replaces all fields of a document with the provided data
+      parameters:
+      - description: Document ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: New Document Data
+        in: body
+        name: document
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateDocumentInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Update a document fully
+      tags:
+      - documents
+swagger: "2.0"

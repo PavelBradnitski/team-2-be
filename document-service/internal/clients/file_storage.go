@@ -1,0 +1,104 @@
+package clients
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/textproto"
+	"time"
+)
+
+// FileStorageResponse определяет структуру ответа от file-storage-service.
+type FileStorageResponse struct {
+	FileID string `json:"id"`
+}
+
+// FileStorageClient определяет интерфейс для взаимодействия с сервисом хранения файлов.
+type FileStorageClient interface {
+	UploadFile(ctx context.Context, filename string, file io.Reader) (string, error)
+	DeleteFile(ctx context.Context, fileID string) error
+}
+
+// httpFileStorageClient - реализация клиента.
+type httpFileStorageClient struct {
+	client  *http.Client
+	baseURL string
+}
+
+func NewHTTPFileStorageClient(baseURL string) FileStorageClient {
+	return &httpFileStorageClient{
+		client: &http.Client{
+			Timeout: 10 * time.Second,
+		},
+		baseURL: baseURL,
+	}
+}
+
+func (c *httpFileStorageClient) UploadFile(ctx context.Context, filename string, file io.Reader) (string, error) {
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+
+	h := make(textproto.MIMEHeader)
+	h.Set("Content-Disposition",
+		fmt.Sprintf(`form-data; name="file"; filename="%s"`, filename))
+	h.Set("Content-Type", "application/pdf")
+
+	part, err := writer.CreatePart(h)
+	if err != nil {
+		return "", fmt.Errorf("failed to create form part: %w", err)
+	}
+
+	if _, err := io.Copy(part, file); err != nil {
+		return "", fmt.Errorf("failed to copy file to buffer: %w", err)
+	}
+	writer.Close()
+
+	uploadURL := c.baseURL + "/api/v1/files"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, body)
+	if err != nil {
+		return "", fmt.Errorf("failed to create upload request: %w", err)
+	}
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("failed to execute upload request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusCreated {
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		return "", fmt.Errorf("file storage service returned non-201 status: %d. Body: %s", resp.StatusCode, string(bodyBytes))
+	}
+
+	var fsResp FileStorageResponse
+	if err := json.NewDecoder(resp.Body).Decode(&fsResp); err != nil {
+		return "", fmt.Errorf("failed to decode file storage response: %w", err)
+	}
+
+	return fsResp.FileID, nil
+}
+
+func (c *httpFileStorageClient) DeleteFile(ctx context.Context, fileID string) error {
+	deleteURL := c.baseURL + "/api/v1/files/" + fileID
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, deleteURL, nil)
+	if err != nil {
+		return fmt.Errorf("failed to create delete request: %w", err)
+	}
+
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("failed to execute delete request: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("file storage service returned non-204 status for deletion: %d", resp.StatusCode)
+	}
+
+	return nil
+}
