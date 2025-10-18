@@ -11,8 +11,6 @@ RUN go mod download
 # Копируем исходники нашего сервиса
 COPY file-storage-service/ ./
 
-# Копируем миграции ИЗ ОБОИХ сервисов в одну общую папку в образе
-COPY user-service/migrations ./migrations
 COPY file-storage-service/migrations ./migrations
 
 # Путь к main.go теперь относительный скопированных файлов

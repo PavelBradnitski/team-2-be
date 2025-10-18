@@ -21,9 +21,8 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
-// НОВАЯ ФУНКЦИЯ для запуска миграций
 func runDBMigrations(cfg config.PostgresConfig) {
-	dsn := fmt.Sprintf("pgx5://%s:%s@%s:%s/%s?sslmode=disable",
+	dsn := fmt.Sprintf("pgx5://%s:%s@%s:%s/%s?sslmode=disable&x-migrations-table=document_schema_migrations",
 		cfg.User, cfg.Password, cfg.Host, cfg.Port, cfg.DBName)
 
 	migrationsPath := "file://migrations"
@@ -43,6 +42,7 @@ func runDBMigrations(cfg config.PostgresConfig) {
 		log.Println("Миграции успешно применены.")
 	}
 }
+
 func main() {
 	if err := godotenv.Load(); err != nil {
 		log.Println("No .env file found")
