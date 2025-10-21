@@ -45,8 +45,6 @@ func (h *FileHandler) uploadFile(c *gin.Context) {
 	c.JSON(http.StatusCreated, fileModel)
 }
 
-// getFile обрабатывает GET /api/v1/files/:id
-// ИЗМЕНЕНО: Теперь мы делаем редирект на временную ссылку
 func (h *FileHandler) getFile(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
@@ -55,15 +53,13 @@ func (h *FileHandler) getFile(c *gin.Context) {
 		return
 	}
 
-	// Получаем временную ссылку от сервиса
-	fileURL, err := h.service.GetFilePresignedURL(c.Request.Context(), id)
+	fileData, err := h.service.GetFileData(c.Request.Context(), id)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
 	}
 
-	// Делаем редирект клиента на эту ссылку
-	c.Redirect(http.StatusFound, fileURL)
+	c.JSON(http.StatusOK, fileData)
 }
 
 // deleteFile обрабатывает DELETE /api/v1/files/:id

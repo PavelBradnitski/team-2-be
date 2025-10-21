@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/config"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/repository"
 
@@ -20,27 +21,30 @@ const (
 	allowedMIME = "application/pdf"
 )
 
+type FileDisplayInfo struct {
+	URL      string `json:"url"`
+	FileName string `json:"file_name"`
+	FileSize int64  `json:"file_size"`
+}
+
 // FileService определяет методы бизнес-логики.
-// ИЗМЕНЕНО: Добавляем метод для получения presigned URL
 type FileService interface {
 	UploadFile(ctx context.Context, fileHeader *multipart.FileHeader) (*models.File, error)
-	GetFilePresignedURL(ctx context.Context, id uuid.UUID) (string, error)
+	GetFileData(ctx context.Context, id uuid.UUID) (*FileDisplayInfo, error)
 	DeleteFile(ctx context.Context, id uuid.UUID) error
 }
 
-// ИЗМЕНЕНО: Добавляем клиент MinIO и имя бакета
 type fileServiceImpl struct {
 	repo        repository.FileRepository
 	minioClient *minio.Client
-	bucketName  string
+	minioConfig config.MinioConfig
 }
 
-// ИЗМЕНЕНО: Конструктор теперь принимает клиент MinIO
-func NewFileService(repo repository.FileRepository, minioClient *minio.Client, bucketName string) FileService {
+func NewFileService(repo repository.FileRepository, minioClient *minio.Client, cfg config.MinioConfig) FileService {
 	return &fileServiceImpl{
 		repo:        repo,
 		minioClient: minioClient,
-		bucketName:  bucketName,
+		minioConfig: cfg,
 	}
 }
 
@@ -60,12 +64,10 @@ func (s *fileServiceImpl) UploadFile(ctx context.Context, fileHeader *multipart.
 	}
 	defer src.Close()
 
-	// ИЗМЕНЕНО: Логика сохранения файла
 	ext := filepath.Ext(fileHeader.Filename)
 	objectName := fmt.Sprintf("%s%s", uuid.New().String(), ext)
 
-	// Загружаем файл в MinIO
-	_, err = s.minioClient.PutObject(ctx, s.bucketName, objectName, src, fileHeader.Size, minio.PutObjectOptions{ContentType: contentType})
+	_, err = s.minioClient.PutObject(ctx, s.minioConfig.BucketName, objectName, src, fileHeader.Size, minio.PutObjectOptions{ContentType: contentType})
 	if err != nil {
 		return nil, fmt.Errorf("не удалось загрузить файл в хранилище: %w", err)
 	}
@@ -73,8 +75,8 @@ func (s *fileServiceImpl) UploadFile(ctx context.Context, fileHeader *multipart.
 	fileModel := &models.File{
 		ID:           uuid.New(),
 		OriginalName: fileHeader.Filename,
-		StoredName:   objectName, // Имя объекта в MinIO
-		FilePath:     objectName, // Используем это поле для хранения имени объекта
+		StoredName:   objectName,
+		FilePath:     objectName,
 		MIMEType:     contentType,
 		SizeBytes:    fileHeader.Size,
 		CreatedAt:    time.Now(),
@@ -82,28 +84,33 @@ func (s *fileServiceImpl) UploadFile(ctx context.Context, fileHeader *multipart.
 
 	if err := s.repo.Save(ctx, fileModel); err != nil {
 		// Откатываем загрузку, если не смогли сохранить метаданные
-		s.minioClient.RemoveObject(ctx, s.bucketName, objectName, minio.RemoveObjectOptions{})
+		s.minioClient.RemoveObject(ctx, s.minioConfig.BucketName, objectName, minio.RemoveObjectOptions{})
 		return nil, err
 	}
 
 	return fileModel, nil
 }
 
-// ДОБАВЛЕНО: Новый метод для генерации временной ссылки на скачивание
-func (s *fileServiceImpl) GetFilePresignedURL(ctx context.Context, id uuid.UUID) (string, error) {
+func (s *fileServiceImpl) GetFileData(ctx context.Context, id uuid.UUID) (*FileDisplayInfo, error) {
 	file, err := s.repo.FindByID(ctx, id)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
-	// Генерируем временную ссылку, действительную 1 час
 	expiry := time.Hour * 1
-	presignedURL, err := s.minioClient.PresignedGetObject(ctx, s.bucketName, file.StoredName, expiry, nil)
+	presignedURL, err := s.minioClient.PresignedGetObject(ctx, s.minioConfig.BucketName, file.StoredName, expiry, nil)
 	if err != nil {
-		return "", fmt.Errorf("не удалось сгенерировать ссылку для скачивания: %w", err)
+		log.Printf("ОШИБКА: не удалось сгенерировать presigned URL: %v", err)
+		return nil, fmt.Errorf("не удалось сгенерировать ссылку")
 	}
 
-	return presignedURL.String(), nil
+	response := &FileDisplayInfo{
+		URL:      presignedURL.String(),
+		FileName: file.OriginalName,
+		FileSize: file.SizeBytes,
+	}
+
+	return response, nil
 }
 
 func (s *fileServiceImpl) DeleteFile(ctx context.Context, id uuid.UUID) error {
@@ -112,9 +119,8 @@ func (s *fileServiceImpl) DeleteFile(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 
-	// ИЗМЕНЕНО: Удаляем объект из MinIO
 	opts := minio.RemoveObjectOptions{}
-	err = s.minioClient.RemoveObject(ctx, s.bucketName, file.StoredName, opts)
+	err = s.minioClient.RemoveObject(ctx, s.minioConfig.BucketName, file.StoredName, opts)
 	if err != nil {
 		// Логируем, но не останавливаем процесс, чтобы запись в БД все равно удалилась
 		log.Printf("ВНИМАНИЕ: не удалось удалить объект %s из MinIO: %v", file.StoredName, err)
