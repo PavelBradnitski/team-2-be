@@ -57,6 +57,7 @@ func (h *Handler) RegisterRoutes(router *gin.Engine) {
 			{
 				docs.POST("", h.createDocument)
 				docs.GET("", h.listDocuments)
+				docs.GET("/:id", h.getDocumentByID)
 				docs.PUT("/:id", h.updateDocument)
 				docs.PATCH("/:id", h.patchDocument)
 				docs.DELETE("/:id", h.deleteDocument)
@@ -182,23 +183,46 @@ func (h *Handler) createDocument(c *gin.Context) {
 	c.JSON(http.StatusCreated, CreateResponse{ID: docID})
 }
 
+func (h *Handler) getDocumentByID(c *gin.Context) {
+	idParam := c.Param("id")
+	docID, err := strconv.ParseInt(idParam, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "Invalid document ID"})
+		return
+	}
+	userID, _, exists := getUserClaims(c)
+	if !exists {
+		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid user claims in token"})
+		return
+	}
+	response, err := h.service.GetDocumentDetails(c.Request.Context(), docID, userID)
+	if err != nil {
+		log.Printf("Failed to retrieve documents: %v\n", err)
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "Failed to retrieve documents"})
+		return
+	}
+	c.JSON(http.StatusOK, response)
+}
+
 // @Summary List documents
 // @Description Get a list of documents with optional filtering, sorting, and searching
 // @Tags documents
 // @Produce json
 // @Param search query string false "Search term in document title"
-// @Param visible_to query []string false "Filter by user roles" collectionFormat(multi)
 // @Param sort_by query string false "Field to sort by (title, created_at, category)"
 // @Param sort_order query string false "Sort order (asc, desc)"
-// @Success 200 {array} models.Document
+// @Security BearerAuth
+// @Success 200 {array} dto.DocumentListItemResponse  // << ОБНОВЛЕНО
 // @Failure 500 {object} ErrorResponse
 // @Router /documents [get]
 func (h *Handler) listDocuments(c *gin.Context) {
-	_, userRole, exists := getUserClaims(c)
+	// Получаем userID и userRole из токена
+	userID, userRole, exists := getUserClaims(c)
 	if !exists {
 		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
+
 	searchTerm := c.Query("search")
 	sortBy := c.Query("sort_by")
 	sortOrder := c.Query("sort_order")
@@ -211,10 +235,10 @@ func (h *Handler) listDocuments(c *gin.Context) {
 		params.SearchTerm = &searchTerm
 	}
 
-	documents, err := h.service.ListDocuments(c.Request.Context(), params, userRole)
+	documents, err := h.service.ListDocuments(c.Request.Context(), params, userID, userRole)
 	if err != nil {
 		log.Printf("Error listing documents: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve documents"})
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "Failed to retrieve documents"})
 		return
 	}
 
@@ -244,6 +268,12 @@ func (h *Handler) updateDocument(c *gin.Context) {
 	var input dto.UpdateDocumentInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// todo: check if roles in input.VisibleTo exist
+	if validate := validateRoles(input.VisibleTo); !validate.IsValid {
+		c.JSON(http.StatusBadRequest, gin.H{"error": validate.Message})
 		return
 	}
 
@@ -293,6 +323,12 @@ func (h *Handler) patchDocument(c *gin.Context) {
 	var input dto.PatchDocumentInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// todo: check if roles in input.VisibleTo exist
+	if validate := validateRoles(*input.VisibleTo); !validate.IsValid {
+		c.JSON(http.StatusBadRequest, gin.H{"error": validate.Message})
 		return
 	}
 
@@ -358,4 +394,26 @@ func (h *Handler) deleteDocument(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+func validateRoles(roles []string) (result struct {
+	IsValid bool
+	Message string
+}) {
+	// Заглушка: переписать на реальный вызов user-service для проверки ролей
+	validRoles := map[string]bool{
+		"admin":      true,
+		"hr":         true,
+		"manager":    true,
+		"specialist": true,
+	}
+	for _, role := range roles {
+		if !validRoles[role] {
+			result.IsValid = false
+			result.Message = fmt.Sprintf("Invalid role: %s", role)
+			return
+		}
+	}
+	result.IsValid = true
+	return
 }

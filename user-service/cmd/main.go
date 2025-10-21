@@ -119,7 +119,7 @@ func main() {
 		}
 	}
 
-	serverPort := os.Getenv("SERVER_PORT")
+	serverPort := os.Getenv("USER_SERVICE_PORT")
 	if serverPort == "" {
 		serverPort = "8080"
 	}

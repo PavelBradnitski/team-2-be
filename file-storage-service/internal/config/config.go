@@ -24,7 +24,8 @@ type AppConfig struct {
 
 // MinioConfig хранит параметры для подключения к MinIO.
 type MinioConfig struct {
-	Endpoint        string // Например, "localhost:9000"
+	Endpoint        string // Внутренний адрес
+	PublicEndpoint  string // Внешний адрес
 	AccessKeyID     string
 	SecretAccessKey string
 	BucketName      string

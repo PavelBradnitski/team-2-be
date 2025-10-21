@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"os"
+	"time"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/config"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/handler"
@@ -57,6 +59,7 @@ func main() {
 
 	minioConfig := config.MinioConfig{
 		Endpoint:        os.Getenv("MINIO_ENDPOINT"),
+		PublicEndpoint:  os.Getenv("MINIO_PUBLIC_ENDPOINT"),
 		AccessKeyID:     os.Getenv("MINIO_ACCESS_KEY_ID"),
 		SecretAccessKey: os.Getenv("MINIO_SECRET_ACCESS_KEY"),
 		BucketName:      os.Getenv("MINIO_BUCKET_NAME"),
@@ -77,16 +80,40 @@ func main() {
 	defer dbPool.Close()
 	log.Println("Успешное подключение к базе данных.")
 
-	minioClient, err := minio.New(minioConfig.Endpoint, &minio.Options{
-		Creds:  credentials.NewStaticV4(minioConfig.AccessKeyID, minioConfig.SecretAccessKey, ""),
-		Secure: minioConfig.UseSSL,
-	})
+	// 1. Создаем кастомный транспорт на основе стандартного
+	transport, err := minio.DefaultTransport(minioConfig.UseSSL)
 	if err != nil {
-		log.Fatalf("Не удалось подключиться к MinIO: %v", err)
+		log.Fatalf("Ошибка создания транспорта MinIO: %v", err)
+	}
+	// 2. Переопределяем функцию DialContext
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		// Если клиент пытается подключиться к ПУБЛИЧНОМУ адресу...
+		if addr == minioConfig.PublicEndpoint {
+			// ...подменяем его на ВНУТРЕННИЙ адрес для реального соединения.
+			addr = minioConfig.Endpoint
+		}
+		// Выполняем соединение по (возможно, подмененному) адресу
+		return (&net.Dialer{
+			Timeout:   30 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext(ctx, network, addr)
+	}
+
+	// 3. Создаем опции для клиента с нашим кастомным транспортом
+	opts := &minio.Options{
+		Creds:     credentials.NewStaticV4(minioConfig.AccessKeyID, minioConfig.SecretAccessKey, ""),
+		Secure:    minioConfig.UseSSL,
+		Transport: transport,
+	}
+
+	// Теперь он будет генерировать ссылки для 'localhost:9000',
+	// но подключаться к 'minio:9000'.
+	minioClient, err := minio.New(minioConfig.PublicEndpoint, opts)
+	if err != nil {
+		log.Fatalf("Не удалось инициализировать MinIO клиент: %v", err)
 	}
 	log.Println("Успешное подключение к MinIO.")
 
-	// Проверяем, существует ли бакет, и создаем, если нет
 	ctx := context.Background()
 	exists, err := minioClient.BucketExists(ctx, minioConfig.BucketName)
 	if err != nil {
@@ -101,7 +128,7 @@ func main() {
 	}
 
 	fileRepo := repository.NewPostgresFileRepository(dbPool)
-	fileService := service.NewFileService(fileRepo, minioClient, minioConfig.BucketName)
+	fileService := service.NewFileService(fileRepo, minioClient, minioConfig)
 	fileHandler := handler.NewFileHandler(fileService)
 
 	router := gin.Default()

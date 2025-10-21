@@ -28,7 +28,6 @@ func NewMinioClient(cfg config.MinioConfig) (*MinioClient, error) {
 		return nil, fmt.Errorf("ошибка при создании клиента MinIO: %w", err)
 	}
 
-	// Проверяем, существует ли бакет, и создаем его, если нет.
 	ctx := context.Background()
 	exists, err := minioClient.BucketExists(ctx, cfg.BucketName)
 	if err != nil {

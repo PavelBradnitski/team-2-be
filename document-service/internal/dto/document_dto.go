@@ -20,3 +20,46 @@ type PatchDocumentInput struct {
 	Category  *string   `json:"category,omitempty" example:"Секретные отчеты"`
 	VisibleTo *[]string `json:"visible_to,omitempty" example:"Администраторы"`
 }
+
+// DocumentComment определяет структуру комментария для ответа.
+type DocumentComment struct {
+	ID         int64  `json:"id"`
+	AuthorID   int64  `json:"authorId"`
+	AuthorName string `json:"authorName"`
+	Text       string `json:"text"`
+	CreatedAt  string `json:"createdAt"`
+}
+
+// DocumentResponse - это DTO, которое мы будем отправлять фронтенду.
+type DocumentResponse struct {
+	ID                  int64             `json:"id"`
+	Title               string            `json:"title"`
+	AuthorID            int64             `json:"authorId"`
+	AuthorName          string            `json:"authorName"`
+	CreatedAt           string            `json:"createdAt"`
+	CategoryID          int64             `json:"categoryId"` // Заглушка
+	VisibleTo           interface{}       `json:"visibleTo"`  // Может быть строкой или массивом
+	Likes               int               `json:"likes"`
+	LikedBy             []int64           `json:"likedBy"`
+	Comments            int               `json:"comments"`
+	CommentsList        []DocumentComment `json:"commentsList"`
+	ViewedBy            []int64           `json:"viewedBy"`
+	ViewedByCurrentUser bool              `json:"viewedByCurrentUser"`
+	FileUrl             string            `json:"fileUrl"`
+	FileName            string            `json:"fileName"`
+	FileSize            int64             `json:"fileSize"`
+}
+
+// DocumentListItemResponse - DTO для одного элемента в списке документов.
+type DocumentListItemResponse struct {
+	ID                  int64       `json:"id"`
+	Title               string      `json:"title"`
+	AuthorID            int64       `json:"authorId"`
+	AuthorName          string      `json:"authorName"`
+	CreatedAt           string      `json:"createdAt"`
+	CategoryName        string      `json:"categoryName"` // Заглушка, пока нет сервиса категорий
+	VisibleTo           interface{} `json:"visibleTo"`
+	Likes               int         `json:"likes"`
+	Comments            int         `json:"comments"`
+	ViewedByCurrentUser bool        `json:"viewedByCurrentUser"`
+}

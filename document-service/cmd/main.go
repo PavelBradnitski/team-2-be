@@ -55,7 +55,9 @@ func main() {
 
 	repo := repository.NewPostgresRepository(dbPool)
 	fileClient := clients.NewHTTPFileStorageClient(cfg.FileStorageServiceURL)
-	docService := service.NewDocumentService(repo, fileClient)
+	interactionClient := clients.NewHTTPInteractionClient(cfg.InteractionServiceURL)
+	userClient := clients.NewMockUserClient(cfg.UserServiceURL) // Используем заглушку
+	docService := service.NewDocumentService(repo, fileClient, interactionClient, userClient)
 	h := handler.NewHandler(docService, cfg.JWTSecret)
 
 	router := gin.Default()

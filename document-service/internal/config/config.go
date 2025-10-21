@@ -21,6 +21,8 @@ type Config struct {
 	Postgres              PostgresConfig
 	JWTSecret             string
 	FileStorageServiceURL string
+	UserServiceURL        string
+	InteractionServiceURL string
 }
 
 func LoadConfig() (*Config, error) {
@@ -32,6 +34,8 @@ func LoadConfig() (*Config, error) {
 		AppPort:               os.Getenv("DOCUMENT_SERVICE_PORT"),
 		JWTSecret:             os.Getenv("JWT_SECRET"),
 		FileStorageServiceURL: os.Getenv("FILE_STORAGE_SERVICE_URL"),
+		UserServiceURL:        os.Getenv("USER_SERVICE_URL"),
+		InteractionServiceURL: os.Getenv("INTERACTION_SERVICE_URL"),
 		Postgres: PostgresConfig{
 			User:     os.Getenv("DB_USER"),
 			Password: os.Getenv("DB_PASSWORD"),
@@ -54,6 +58,11 @@ func LoadConfig() (*Config, error) {
 	if cfg.FileStorageServiceURL == "" {
 		return nil, fmt.Errorf("error: FILE_STORAGE_SERVICE_URL is not set")
 	}
-
+	if cfg.UserServiceURL == "" {
+		return nil, fmt.Errorf("error: USER_SERVICE_URL is not set")
+	}
+	if cfg.InteractionServiceURL == "" {
+		return nil, fmt.Errorf("error: INTERACTION_SERVICE_URL is not set")
+	}
 	return cfg, nil
 }
