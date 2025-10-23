@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/config"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/dto"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/repository"
 
@@ -21,16 +22,10 @@ const (
 	allowedMIME = "application/pdf"
 )
 
-type FileDisplayInfo struct {
-	URL      string `json:"url"`
-	FileName string `json:"file_name"`
-	FileSize int64  `json:"file_size"`
-}
-
 // FileService определяет методы бизнес-логики.
 type FileService interface {
-	UploadFile(ctx context.Context, fileHeader *multipart.FileHeader) (*models.File, error)
-	GetFileData(ctx context.Context, id uuid.UUID) (*FileDisplayInfo, error)
+	UploadFile(ctx context.Context, fileHeader *multipart.FileHeader) (*dto.FileUploadResponse, error)
+	GetFileData(ctx context.Context, id uuid.UUID) (*dto.FileDisplayInfo, error)
 	DeleteFile(ctx context.Context, id uuid.UUID) error
 }
 
@@ -48,7 +43,7 @@ func NewFileService(repo repository.FileRepository, minioClient *minio.Client, c
 	}
 }
 
-func (s *fileServiceImpl) UploadFile(ctx context.Context, fileHeader *multipart.FileHeader) (*models.File, error) {
+func (s *fileServiceImpl) UploadFile(ctx context.Context, fileHeader *multipart.FileHeader) (*dto.FileUploadResponse, error) {
 	if fileHeader.Size > maxFileSize {
 		return nil, fmt.Errorf("файл слишком большой")
 	}
@@ -88,10 +83,18 @@ func (s *fileServiceImpl) UploadFile(ctx context.Context, fileHeader *multipart.
 		return nil, err
 	}
 
-	return fileModel, nil
+	responseDTO := &dto.FileUploadResponse{
+		ID:           fileModel.ID,
+		OriginalName: fileModel.OriginalName,
+		MIMEType:     fileModel.MIMEType,
+		SizeBytes:    fileModel.SizeBytes,
+		CreatedAt:    fileModel.CreatedAt,
+	}
+
+	return responseDTO, nil
 }
 
-func (s *fileServiceImpl) GetFileData(ctx context.Context, id uuid.UUID) (*FileDisplayInfo, error) {
+func (s *fileServiceImpl) GetFileData(ctx context.Context, id uuid.UUID) (*dto.FileDisplayInfo, error) {
 	file, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -104,7 +107,7 @@ func (s *fileServiceImpl) GetFileData(ctx context.Context, id uuid.UUID) (*FileD
 		return nil, fmt.Errorf("не удалось сгенерировать ссылку")
 	}
 
-	response := &FileDisplayInfo{
+	response := &dto.FileDisplayInfo{
 		URL:      presignedURL.String(),
 		FileName: file.OriginalName,
 		FileSize: file.SizeBytes,

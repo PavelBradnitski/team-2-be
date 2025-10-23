@@ -29,6 +29,16 @@ func (h *FileHandler) RegisterRoutes(router *gin.Engine) {
 }
 
 // uploadFile обрабатывает POST /api/v1/files
+// @Summary Upload a file
+// @Description Uploads a single PDF file to the storage. The file must be less than 20MB.
+// @Tags Files
+// @Accept multipart/form-data
+// @Produce json
+// @Param file formData file true "The PDF file to upload"
+// @Success 201 {object} dto.FileUploadResponse "File metadata after successful upload"
+// @Failure 400 {object} dto.GenericError "Bad Request: File not provided"
+// @Failure 500 {object} dto.GenericError "Internal Server Error"
+// @Router /files [post]
 func (h *FileHandler) uploadFile(c *gin.Context) {
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
@@ -45,6 +55,16 @@ func (h *FileHandler) uploadFile(c *gin.Context) {
 	c.JSON(http.StatusCreated, fileModel)
 }
 
+// getFile обрабатывает GET /api/v1/files/:id
+// @Summary Get file information
+// @Description Retrieves a temporary URL and metadata for a specific file by its ID.
+// @Tags Files
+// @Produce json
+// @Param id path string true "File ID" format(uuid)
+// @Success 200 {object} dto.FileDisplayInfo "Success message"
+// @Failure 400 {object} dto.GenericError "Bad Request: Invalid ID format"
+// @Failure 404 {object} dto.GenericError "Not Found: File not found or already deleted"
+// @Router /files/{id} [get]
 func (h *FileHandler) getFile(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)
@@ -63,6 +83,15 @@ func (h *FileHandler) getFile(c *gin.Context) {
 }
 
 // deleteFile обрабатывает DELETE /api/v1/files/:id
+// @Summary Delete a file
+// @Description Deletes a file from storage and its metadata from the database by its ID.
+// @Tags Files
+// @Produce json
+// @Param id path string true "File ID" format(uuid)
+// @Success 200 {object} dto.SuccessMessage "Success message"
+// @Failure 400 {object} dto.GenericError "Bad Request: Invalid ID format"
+// @Failure 404 {object} dto.GenericError "Not Found: File not found or already deleted"
+// @Router /files/{id} [delete]
 func (h *FileHandler) deleteFile(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := uuid.Parse(idStr)

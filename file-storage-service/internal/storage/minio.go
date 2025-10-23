@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"time"
 
 	"github.com/minio/minio-go/v7"
@@ -18,35 +19,54 @@ type MinioClient struct {
 	bucketName string
 }
 
-// NewMinioClient создает и настраивает новый клиент MinIO.
-func NewMinioClient(cfg config.MinioConfig) (*MinioClient, error) {
-	minioClient, err := minio.New(cfg.Endpoint, &minio.Options{
-		Creds:  credentials.NewStaticV4(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
-		Secure: cfg.UseSSL,
-	})
+// NewMinioClient инициализирует клиент MinIO, настраивает кастомный транспорт
+// для подмены адресов и проверяет наличие необходимого бакета.
+func NewMinioClient(cfg config.MinioConfig) (*minio.Client, error) {
+	transport, err := minio.DefaultTransport(cfg.UseSSL)
 	if err != nil {
-		return nil, fmt.Errorf("ошибка при создании клиента MinIO: %w", err)
+		log.Fatalf("Ошибка создания транспорта MinIO: %v", err)
 	}
 
-	ctx := context.Background()
+	// Переопределяем функцию DialContext для подмены адреса.
+	// Это позволяет генерировать URL для внешнего доступа (PublicEndpoint),
+	// но подключаться к внутреннему адресу в Docker/Kubernetes (Endpoint).
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if addr == cfg.PublicEndpoint {
+			addr = cfg.Endpoint
+		}
+		return (&net.Dialer{
+			Timeout:   30 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext(ctx, network, addr)
+	}
+
+	opts := &minio.Options{
+		Creds:     credentials.NewStaticV4(cfg.AccessKeyID, cfg.SecretAccessKey, ""),
+		Secure:    cfg.UseSSL,
+		Transport: transport,
+	}
+
+	minioClient, err := minio.New(cfg.PublicEndpoint, opts)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
 	exists, err := minioClient.BucketExists(ctx, cfg.BucketName)
 	if err != nil {
-		return nil, fmt.Errorf("ошибка при проверке существования бакета: %w", err)
+		return nil, err
 	}
 	if !exists {
-		log.Printf("Бакет '%s' не найден, создаем новый.", cfg.BucketName)
 		err = minioClient.MakeBucket(ctx, cfg.BucketName, minio.MakeBucketOptions{})
 		if err != nil {
-			return nil, fmt.Errorf("ошибка при создании бакета: %w", err)
+			return nil, err
 		}
-	} else {
-		log.Printf("Используем существующий бакет: '%s'", cfg.BucketName)
+		log.Printf("Бакет '%s' успешно создан.", cfg.BucketName)
 	}
 
-	return &MinioClient{
-		client:     minioClient,
-		bucketName: cfg.BucketName,
-	}, nil
+	return minioClient, nil
 }
 
 // Upload загружает файл в MinIO.
