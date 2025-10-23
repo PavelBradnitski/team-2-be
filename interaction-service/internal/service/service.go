@@ -9,7 +9,7 @@ import (
 
 // InteractionService определяет методы бизнес-логики.
 type InteractionService interface {
-	LikeDocument(ctx context.Context, documentID, userID int64) error
+	LikeDocument(ctx context.Context, documentID, userID int64) (bool, error)
 	UnlikeDocument(ctx context.Context, documentID, userID int64) error
 	CreateComment(ctx context.Context, comment models.Comment) (int64, error)
 	RemoveComment(ctx context.Context, commentID, userID int64) error
@@ -29,7 +29,7 @@ func NewInteractionService(repo repository.InteractionRepository) InteractionSer
 	return &interactionService{repo: repo}
 }
 
-func (s *interactionService) LikeDocument(ctx context.Context, documentID, userID int64) error {
+func (s *interactionService) LikeDocument(ctx context.Context, documentID, userID int64) (bool, error) {
 	return s.repo.AddLike(ctx, documentID, userID)
 }
 
