@@ -15,12 +15,35 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
+	_ "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/docs"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/config"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/handler"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/service"
 )
 
+// @title Interaction Service API
+// @version 1.0
+// @description This service handles user interactions with documents, such as likes, comments, and read statuses.
+// @description Note: The 'Try it out' feature for authorized endpoints requires a JWT token.
+// @description Prefix your token with 'Bearer ' (e.g., 'Bearer eyJhbGciOi...').
+
+// @contact.name API Support
+// @contact.url http://www.example.com/support
+// @contact.email support@example.com
+
+// @license.name Apache 2.0
+// @license.url http://www.apache.org/licenses/LICENSE-2.0.html
+
+// @host localhost:8083
+// @BasePath /
+
+// @securityDefinitions.apikey ApiKeyAuth
+// @in header
+// @name Authorization
+// @description JWT authorization token. Example: "Bearer {token}"
 func main() {
 	cfg, err := config.LoadConfig()
 	if err != nil {
@@ -40,6 +63,7 @@ func main() {
 	h := handler.NewHandler(svc, cfg.JWTSecret)
 
 	router := gin.Default()
+	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	h.RegisterRoutes(router)
 
 	srv := &http.Server{

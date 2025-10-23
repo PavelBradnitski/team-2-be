@@ -11,7 +11,7 @@ import (
 
 // InteractionRepository определяет методы для взаимодействия с хранилищем данных.
 type InteractionRepository interface {
-	AddLike(ctx context.Context, documentID, userID int64) error
+	AddLike(ctx context.Context, documentID, userID int64) (bool, error)
 	RemoveLike(ctx context.Context, documentID, userID int64) error
 	AddComment(ctx context.Context, comment models.Comment) (int64, error)
 	DeleteComment(ctx context.Context, commentID, userID int64) error

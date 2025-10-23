@@ -1,5 +1,121 @@
 basePath: /api/v1
 definitions:
+  document-service_internal_handler.ErrorResponse:
+    properties:
+      error:
+        example: Invalid document ID
+        type: string
+    type: object
+  dto.DocumentListItemResponse:
+    properties:
+      authorId:
+        type: integer
+      authorName:
+        type: string
+      categoryName:
+        description: Заглушка, пока нет сервиса категорий
+        type: string
+      comments:
+        type: integer
+      createdAt:
+        type: string
+      id:
+        type: integer
+      likes:
+        type: integer
+      title:
+        type: string
+      viewedByCurrentUser:
+        type: boolean
+      visibleTo: {}
+    type: object
+  dto.FileDisplayInfo:
+    properties:
+      file_name:
+        example: My Important Document.pdf
+        type: string
+      file_size:
+        example: 256000
+        type: integer
+      url:
+        example: http://localhost:9000/documents/a1b2c3d4-e5f6-7890-1234-567890abcdef.pdf?X-Amz-Signature=...
+        type: string
+    type: object
+  dto.FileUploadResponse:
+    properties:
+      created_at:
+        example: "2025-10-22T15:04:05Z"
+        type: string
+      id:
+        example: a1b2c3d4-e5f6-7890-1234-567890abcdef
+        type: string
+      mime_type:
+        example: application/pdf
+        type: string
+      original_name:
+        example: document.pdf
+        type: string
+      size_bytes:
+        example: 102400
+        type: integer
+    type: object
+  dto.GenericError:
+    properties:
+      error:
+        example: Сообщение об ошибке
+        type: string
+    type: object
+  dto.PatchDocumentInput:
+    properties:
+      category:
+        example: Секретные отчеты
+        type: string
+      title:
+        example: Супер новый отчет
+        type: string
+      visible_to:
+        example:
+        - Администраторы
+        items:
+          type: string
+        type: array
+    type: object
+  dto.SuccessMessage:
+    properties:
+      message:
+        example: Действие выполнено успешно
+        type: string
+    type: object
+  dto.UpdateDocumentInput:
+    properties:
+      category:
+        example: Архивные отчеты
+        type: string
+      title:
+        example: Новый квартальный отчет
+        type: string
+      visible_to:
+        example:
+        - Администраторы
+        items:
+          type: string
+        type: array
+    required:
+    - category
+    - title
+    type: object
+  handler.CreateCommentResponse:
+    properties:
+      comment_id:
+        example: 1
+        type: integer
+    type: object
+  handler.CreateResponse:
+    properties:
+      id:
+        example: 1
+        type: integer
+    type: object
   handler.CreateUserRequest:
     properties:
       email:
@@ -41,6 +157,12 @@ definitions:
     - password
     - token
     type: object
+  handler.SuccessResponse:
+    properties:
+      message:
+        example: Document updated successfully
+        type: string
+    type: object
   handler.UpdateUserRoleRequest:
     properties:
       role:
@@ -65,6 +187,94 @@ definitions:
       status:
         type: string
     type: object
+  interaction-service_internal_handler.ErrorResponse:
+    properties:
+      error:
+        example: Invalid document ID
+        type: string
+    type: object
+  models.AuthorInfo:
+    properties:
+      avatar_url:
+        example: https://example.com/avatar.png
+        type: string
+      first_name:
+        example: John
+        type: string
+      id:
+        example: 123
+        type: integer
+      last_name:
+        example: Doe
+        type: string
+    type: object
+  models.CommentResponse:
+    properties:
+      author:
+        $ref: '#/definitions/models.AuthorInfo'
+      created_at:
+        example: "2025-10-21T15:04:05Z"
+        type: string
+      id:
+        example: 1
+        type: integer
+      text:
+        example: This is a great document!
+        type: string
+    type: object
+  models.CreateCommentRequest:
+    properties:
+      text:
+        example: This is a great document!
+        maxLength: 999
+        type: string
+    required:
+    - text
+    type: object
+  models.InteractionCounts:
+    properties:
+      comments_count:
+        example: 4
+        type: integer
+      document_id:
+        example: 101
+        type: integer
+      likes_count:
+        example: 15
+        type: integer
+      read_status_count:
+        example: 32
+        type: integer
+    type: object
+  models.InteractionData:
+    properties:
+      comments_count:
+        example: 4
+        type: integer
+      document_id:
+        example: 101
+        type: integer
+      is_viewed_by_current_user:
+        example: true
+        type: boolean
+      liked_by:
+        example:
+        - 123
+        - 456
+        items:
+          type: integer
+        type: array
+      likes:
+        example: 15
+        type: integer
+      viewed_by:
+        example:
+        - 123
+        - 789
+        items:
+          type: integer
+        type: array
+    type: object
 host: localhost:8080
 info:
   contact:
@@ -74,6 +284,284 @@ info:
   title: User Service API
   version: "1.0"
 paths:
+  /api/comments/{comment_id}:
+    delete:
+      consumes:
+      - application/json
+      description: Deletes a comment if the current user is the author.
+      parameters:
+      - description: Comment ID
+        in: path
+        name: comment_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Delete a comment
+      tags:
+      - Interactions
+  /api/documents/{document_id}/comments:
+    get:
+      consumes:
+      - application/json
+      description: Retrieves a paginated list of comments for a specified document.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.CommentResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: List comments for a document
+      tags:
+      - Interactions
+    post:
+      consumes:
+      - application/json
+      description: Adds a new comment from the current user to a specified document.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      - description: Comment Text
+        in: body
+        name: comment
+        required: true
+        schema:
+          $ref: '#/definitions/models.CreateCommentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/handler.CreateCommentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Create a comment
+      tags:
+      - Interactions
+  /api/documents/{document_id}/like:
+    delete:
+      consumes:
+      - application/json
+      description: Removes a 'like' from the current user for a specified document.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Unlike a document
+      tags:
+      - Interactions
+    post:
+      consumes:
+      - application/json
+      description: Adds a 'like' from the current user to a specified document.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Like a document
+      tags:
+      - Interactions
+  /api/documents/{document_id}/read:
+    post:
+      consumes:
+      - application/json
+      description: Adds a 'read' status for the current user on a specified document.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Mark a document as read
+      tags:
+      - Interactions
+  /api/documents/{document_id}/read_by:
+    get:
+      consumes:
+      - application/json
+      description: Retrieves a paginated list of users who have marked a document
+        as read.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.AuthorInfo'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: List users who have read a document
+      tags:
+      - Interactions
   /auth/login:
     post:
       consumes:
@@ -186,6 +674,338 @@ paths:
       summary: Установить пароль для нового пользователя
       tags:
       - auth
+  /documents:
+    get:
+      description: Get a list of documents with optional filtering, sorting, and searching
+      parameters:
+      - description: Search term in document title
+        in: query
+        name: search
+        type: string
+      - description: Field to sort by (title, created_at, category)
+        in: query
+        name: sort_by
+        type: string
+      - description: Sort order (asc, desc)
+        in: query
+        name: sort_order
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/dto.DocumentListItemResponse'
+            type: array
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List documents
+      tags:
+      - documents
+    post:
+      consumes:
+      - multipart/form-data
+      description: Adds a new document with a file. Request must be multipart/form-data.
+      parameters:
+      - description: The document file to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      - description: JSON string with document metadata (title, category, visible_to)
+        in: formData
+        name: data
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/handler.CreateResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a new document
+      tags:
+      - documents
+  /documents/{id}:
+    delete:
+      description: Deletes a document by its ID
+      parameters:
+      - description: Document ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+      summary: Delete a document
+      tags:
+      - documents
+    patch:
+      consumes:
+      - application/json
+      description: Updates one or more fields of a document
+      parameters:
+      - description: Document ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Fields to Update
+        in: body
+        name: document
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PatchDocumentInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+      summary: Partially update a document
+      tags:
+      - documents
+    put:
+      consumes:
+      - application/json
+      description: Replaces all fields of a document with the provided data
+      parameters:
+      - description: Document ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: New Document Data
+        in: body
+        name: document
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateDocumentInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.SuccessResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/document-service_internal_handler.ErrorResponse'
+      summary: Update a document fully
+      tags:
+      - documents
+  /files:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Uploads a single PDF file to the storage. The file must be less
+        than 20MB.
+      parameters:
+      - description: The PDF file to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: File metadata after successful upload
+          schema:
+            $ref: '#/definitions/dto.FileUploadResponse'
+        "400":
+          description: 'Bad Request: File not provided'
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+      summary: Upload a file
+      tags:
+      - Files
+  /files/{id}:
+    delete:
+      description: Deletes a file from storage and its metadata from the database
+        by its ID.
+      parameters:
+      - description: File ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success message
+          schema:
+            $ref: '#/definitions/dto.SuccessMessage'
+        "400":
+          description: 'Bad Request: Invalid ID format'
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+        "404":
+          description: 'Not Found: File not found or already deleted'
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+      summary: Delete a file
+      tags:
+      - Files
+    get:
+      description: Retrieves a temporary URL and metadata for a specific file by its
+        ID.
+      parameters:
+      - description: File ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success message
+          schema:
+            $ref: '#/definitions/dto.FileDisplayInfo'
+        "400":
+          description: 'Bad Request: Invalid ID format'
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+        "404":
+          description: 'Not Found: File not found or already deleted'
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+      summary: Get file information
+      tags:
+      - Files
+  /internal/interactions/counts:
+    get:
+      consumes:
+      - application/json
+      description: Internal endpoint to get aggregated counts of likes, comments,
+        and reads for a list of document IDs.
+      parameters:
+      - description: Comma-separated list of document IDs
+        example: '"101,102,103"'
+        in: query
+        name: doc_ids
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              $ref: '#/definitions/models.InteractionCounts'
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+      summary: Get interaction counts for multiple documents
+      tags:
+      - Internal
+  /internal/interactions/data:
+    get:
+      consumes:
+      - application/json
+      description: Internal endpoint to get aggregated counts and user-specific status
+        (liked/read) for a list of documents.
+      parameters:
+      - description: Comma-separated list of document IDs
+        example: '"101,102,103"'
+        in: query
+        name: doc_ids
+        required: true
+        type: string
+      - description: The ID of the user viewing the documents
+        in: query
+        name: current_user_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              $ref: '#/definitions/models.InteractionData'
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/interaction-service_internal_handler.ErrorResponse'
+      summary: Get detailed interaction data for multiple documents
+      tags:
+      - Internal
   /users:
     get:
       description: Возвращает список пользователей с возможностью поиска и пагинации.

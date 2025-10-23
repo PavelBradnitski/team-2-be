@@ -18,6 +18,11 @@ type ErrorResponse struct {
 	Error string `json:"error" example:"Invalid document ID"`
 }
 
+// CreateCommentResponse defines the structure for the create comment response.
+type CreateCommentResponse struct {
+	CommentID int64 `json:"comment_id" example:"1"`
+}
+
 type Handler struct {
 	service   service.InteractionService
 	jwtSecret string
@@ -69,26 +74,57 @@ func getUserID(c *gin.Context) (int64, bool) {
 	return userID, ok
 }
 
+// @Summary      Like a document
+// @Description  Adds a 'like' from the current user to a specified document.
+// @Tags         Interactions
+// @Security     ApiKeyAuth
+// @Accept       json
+// @Produce      json
+// @Param        document_id   path      int  true  "Document ID"
+// @Success      200
+// @Failure      400  {object}  ErrorResponse
+// @Failure      401  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /api/documents/{document_id}/like [post]
 func (h *Handler) likeDocument(c *gin.Context) {
 	userID, ok := getUserID(c)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid user claims"})
 		return
 	}
+
 	docID, err := strconv.ParseInt(c.Param("document_id"), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document ID"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid document ID"})
 		return
 	}
 
-	if err := h.service.LikeDocument(c.Request.Context(), docID, userID); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to like document"})
+	created, err := h.service.LikeDocument(c.Request.Context(), docID, userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to process like"})
 		return
 	}
 
-	c.Status(http.StatusOK)
+	if created {
+		c.Status(http.StatusCreated)
+	} else {
+		c.JSON(http.StatusConflict, ErrorResponse{Error: "like already exists"})
+	}
 }
 
+// @Summary      Unlike a document
+// @Description  Removes a 'like' from the current user for a specified document.
+// @Tags         Interactions
+// @Security     ApiKeyAuth
+// @Accept       json
+// @Produce      json
+// @Param        document_id   path      int  true  "Document ID"
+// @Success      200
+// @Failure      400  {object}  ErrorResponse
+// @Failure      401  {object}  ErrorResponse
+// @Failure      404  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /api/documents/{document_id}/like [delete]
 func (h *Handler) unlikeDocument(c *gin.Context) {
 	userID, ok := getUserID(c)
 	if !ok {
@@ -116,6 +152,19 @@ func (h *Handler) unlikeDocument(c *gin.Context) {
 	c.Status(http.StatusOK)
 }
 
+// @Summary      Create a comment
+// @Description  Adds a new comment from the current user to a specified document.
+// @Tags         Interactions
+// @Security     ApiKeyAuth
+// @Accept       json
+// @Produce      json
+// @Param        document_id   path      int  true  "Document ID"
+// @Param        comment   body    models.CreateCommentRequest  true  "Comment Text"
+// @Success      201  {object}  CreateCommentResponse
+// @Failure      400  {object}  ErrorResponse
+// @Failure      401  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /api/documents/{document_id}/comments [post]
 func (h *Handler) createComment(c *gin.Context) {
 	userID, ok := getUserID(c)
 	if !ok {
@@ -149,6 +198,20 @@ func (h *Handler) createComment(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"comment_id": commentID})
 }
 
+// @Summary      Delete a comment
+// @Description  Deletes a comment if the current user is the author.
+// @Tags         Interactions
+// @Security     ApiKeyAuth
+// @Accept       json
+// @Produce      json
+// @Param        comment_id   path      int  true  "Comment ID"
+// @Success      204
+// @Failure      400  {object}  ErrorResponse
+// @Failure      401  {object}  ErrorResponse
+// @Failure      403  {object}  ErrorResponse
+// @Failure      404  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /api/comments/{comment_id} [delete]
 func (h *Handler) deleteComment(c *gin.Context) {
 	userID, ok := getUserID(c)
 	if !ok {
@@ -178,6 +241,18 @@ func (h *Handler) deleteComment(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+// @Summary      Mark a document as read
+// @Description  Adds a 'read' status for the current user on a specified document.
+// @Tags         Interactions
+// @Security     ApiKeyAuth
+// @Accept       json
+// @Produce      json
+// @Param        document_id   path      int  true  "Document ID"
+// @Success      200
+// @Failure      400  {object}  ErrorResponse
+// @Failure      401  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /api/documents/{document_id}/read [post]
 func (h *Handler) markAsRead(c *gin.Context) {
 	userID, ok := getUserID(c)
 	if !ok {
@@ -198,7 +273,16 @@ func (h *Handler) markAsRead(c *gin.Context) {
 	c.Status(http.StatusOK)
 }
 
-// getInteractionCounts обрабатывает запрос на получение статистики по документам.
+// @Summary      Get interaction counts for multiple documents
+// @Description  Internal endpoint to get aggregated counts of likes, comments, and reads for a list of document IDs.
+// @Tags         Internal
+// @Accept       json
+// @Produce      json
+// @Param        doc_ids   query      string  true  "Comma-separated list of document IDs" example("101,102,103")
+// @Success      200  {object}  map[string]models.InteractionCounts
+// @Failure      400  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /internal/interactions/counts [get]
 func (h *Handler) getInteractionCounts(c *gin.Context) {
 	docIDsStr := c.Query("doc_ids")
 	if docIDsStr == "" {
@@ -228,6 +312,17 @@ func (h *Handler) getInteractionCounts(c *gin.Context) {
 	c.JSON(http.StatusOK, counts)
 }
 
+// @Summary      Get detailed interaction data for multiple documents
+// @Description  Internal endpoint to get aggregated counts and user-specific status (liked/read) for a list of documents.
+// @Tags         Internal
+// @Accept       json
+// @Produce      json
+// @Param        doc_ids         query      string  true  "Comma-separated list of document IDs" example("101,102,103")
+// @Param        current_user_id query      int     true  "The ID of the user viewing the documents" example("123")
+// @Success      200  {object}  map[string]models.InteractionData
+// @Failure      400  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /internal/interactions/data [get]
 func (h *Handler) getInteractionData(c *gin.Context) {
 	docIDsStr := c.Query("doc_ids")
 	if docIDsStr == "" {
@@ -286,6 +381,20 @@ func parsePaginationParams(c *gin.Context) (limit, offset int) {
 	return limit, offset
 }
 
+// @Summary      List comments for a document
+// @Description  Retrieves a paginated list of comments for a specified document.
+// @Tags         Interactions
+// @Security     ApiKeyAuth
+// @Accept       json
+// @Produce      json
+// @Param        document_id   path      int  true  "Document ID"
+// @Param        page          query     int  false "Page number" default(1)
+// @Param        limit         query     int  false "Items per page" default(20)
+// @Success      200  {array}   models.CommentResponse
+// @Failure      400  {object}  ErrorResponse
+// @Failure      401  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /api/documents/{document_id}/comments [get]
 func (h *Handler) listComments(c *gin.Context) {
 	docID, err := strconv.ParseInt(c.Param("document_id"), 10, 64)
 	if err != nil {
@@ -318,6 +427,20 @@ func (h *Handler) listComments(c *gin.Context) {
 	c.JSON(http.StatusOK, response)
 }
 
+// @Summary      List users who have read a document
+// @Description  Retrieves a paginated list of users who have marked a document as read.
+// @Tags         Interactions
+// @Security     ApiKeyAuth
+// @Accept       json
+// @Produce      json
+// @Param        document_id   path      int  true  "Document ID"
+// @Param        page          query     int  false "Page number" default(1)
+// @Param        limit         query     int  false "Items per page" default(20)
+// @Success      200  {array}   models.AuthorInfo
+// @Failure      400  {object}  ErrorResponse
+// @Failure      401  {object}  ErrorResponse
+// @Failure      500  {object}  ErrorResponse
+// @Router       /api/documents/{document_id}/read_by [get]
 func (h *Handler) listReadByUsers(c *gin.Context) {
 	docID, err := strconv.ParseInt(c.Param("document_id"), 10, 64)
 	if err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -25,10 +26,15 @@ func NewPostgresRepository(db *pgxpool.Pool) InteractionRepository {
 	return &postgresRepository{db: db}
 }
 
-func (r *postgresRepository) AddLike(ctx context.Context, documentID, userID int64) error {
+func (r *postgresRepository) AddLike(ctx context.Context, documentID, userID int64) (bool, error) {
 	query := "INSERT INTO likes (document_id, user_id) VALUES ($1, $2) ON CONFLICT (document_id, user_id) DO NOTHING"
-	_, err := r.db.Exec(ctx, query, documentID, userID)
-	return err
+
+	cmdTag, err := r.db.Exec(ctx, query, documentID, userID)
+	if err != nil {
+		return false, err
+	}
+
+	return cmdTag.RowsAffected() > 0, nil
 }
 
 func (r *postgresRepository) RemoveLike(ctx context.Context, documentID, userID int64) error {
@@ -69,6 +75,8 @@ func (r *postgresRepository) DeleteComment(ctx context.Context, commentID, reque
 
 	// Сравниваем автора комментария с ID пользователя, который пытается его удалить.
 	if authorID != requestingUserID {
+		log.Printf("Author %v\n", authorID)
+		log.Printf("requestUserID %v\n", requestingUserID)
 		return ErrForbidden
 	}
 
@@ -81,6 +89,7 @@ func (r *postgresRepository) DeleteComment(ctx context.Context, commentID, reque
 	return nil
 }
 
+// todo: добавить проверку на повторное добавление
 func (r *postgresRepository) AddReadStatus(ctx context.Context, documentID, userID int64) error {
 	query := "INSERT INTO read_statuses (document_id, user_id) VALUES ($1, $2) ON CONFLICT (document_id, user_id) DO NOTHING"
 	_, err := r.db.Exec(ctx, query, documentID, userID)

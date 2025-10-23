@@ -1,0 +1,468 @@
+basePath: /
+definitions:
+  handler.CreateCommentResponse:
+    properties:
+      comment_id:
+        example: 1
+        type: integer
+    type: object
+  handler.ErrorResponse:
+    properties:
+      error:
+        example: Invalid document ID
+        type: string
+    type: object
+  models.AuthorInfo:
+    properties:
+      avatar_url:
+        example: https://example.com/avatar.png
+        type: string
+      first_name:
+        example: John
+        type: string
+      id:
+        example: 123
+        type: integer
+      last_name:
+        example: Doe
+        type: string
+    type: object
+  models.CommentResponse:
+    properties:
+      author:
+        $ref: '#/definitions/models.AuthorInfo'
+      created_at:
+        example: "2025-10-21T15:04:05Z"
+        type: string
+      id:
+        example: 1
+        type: integer
+      text:
+        example: This is a great document!
+        type: string
+    type: object
+  models.CreateCommentRequest:
+    properties:
+      text:
+        example: This is a great document!
+        maxLength: 999
+        type: string
+    required:
+    - text
+    type: object
+  models.InteractionCounts:
+    properties:
+      comments_count:
+        example: 4
+        type: integer
+      document_id:
+        example: 101
+        type: integer
+      likes_count:
+        example: 15
+        type: integer
+      read_status_count:
+        example: 32
+        type: integer
+    type: object
+  models.InteractionData:
+    properties:
+      comments_count:
+        example: 4
+        type: integer
+      document_id:
+        example: 101
+        type: integer
+      is_viewed_by_current_user:
+        example: true
+        type: boolean
+      liked_by:
+        example:
+        - 123
+        - 456
+        items:
+          type: integer
+        type: array
+      likes:
+        example: 15
+        type: integer
+      viewed_by:
+        example:
+        - 123
+        - 789
+        items:
+          type: integer
+        type: array
+    type: object
+host: localhost:8083
+info:
+  contact:
+    email: support@example.com
+    name: API Support
+    url: http://www.example.com/support
+  description: |-
+    This service handles user interactions with documents, such as likes, comments, and read statuses.
+    Note: The 'Try it out' feature for authorized endpoints requires a JWT token.
+    Prefix your token with 'Bearer ' (e.g., 'Bearer eyJhbGciOi...').
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  title: Interaction Service API
+  version: "1.0"
+paths:
+  /api/comments/{comment_id}:
+    delete:
+      consumes:
+      - application/json
+      description: Deletes a comment if the current user is the author.
+      parameters:
+      - description: Comment ID
+        in: path
+        name: comment_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Delete a comment
+      tags:
+      - Interactions
+  /api/documents/{document_id}/comments:
+    get:
+      consumes:
+      - application/json
+      description: Retrieves a paginated list of comments for a specified document.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.CommentResponse'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: List comments for a document
+      tags:
+      - Interactions
+    post:
+      consumes:
+      - application/json
+      description: Adds a new comment from the current user to a specified document.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      - description: Comment Text
+        in: body
+        name: comment
+        required: true
+        schema:
+          $ref: '#/definitions/models.CreateCommentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/handler.CreateCommentResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Create a comment
+      tags:
+      - Interactions
+  /api/documents/{document_id}/like:
+    delete:
+      consumes:
+      - application/json
+      description: Removes a 'like' from the current user for a specified document.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Unlike a document
+      tags:
+      - Interactions
+    post:
+      consumes:
+      - application/json
+      description: Adds a 'like' from the current user to a specified document.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Like a document
+      tags:
+      - Interactions
+  /api/documents/{document_id}/read:
+    post:
+      consumes:
+      - application/json
+      description: Adds a 'read' status for the current user on a specified document.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Mark a document as read
+      tags:
+      - Interactions
+  /api/documents/{document_id}/read_by:
+    get:
+      consumes:
+      - application/json
+      description: Retrieves a paginated list of users who have marked a document
+        as read.
+      parameters:
+      - description: Document ID
+        in: path
+        name: document_id
+        required: true
+        type: integer
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.AuthorInfo'
+            type: array
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: List users who have read a document
+      tags:
+      - Interactions
+  /internal/interactions/counts:
+    get:
+      consumes:
+      - application/json
+      description: Internal endpoint to get aggregated counts of likes, comments,
+        and reads for a list of document IDs.
+      parameters:
+      - description: Comma-separated list of document IDs
+        example: '"101,102,103"'
+        in: query
+        name: doc_ids
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              $ref: '#/definitions/models.InteractionCounts'
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Get interaction counts for multiple documents
+      tags:
+      - Internal
+  /internal/interactions/data:
+    get:
+      consumes:
+      - application/json
+      description: Internal endpoint to get aggregated counts and user-specific status
+        (liked/read) for a list of documents.
+      parameters:
+      - description: Comma-separated list of document IDs
+        example: '"101,102,103"'
+        in: query
+        name: doc_ids
+        required: true
+        type: string
+      - description: The ID of the user viewing the documents
+        in: query
+        name: current_user_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              $ref: '#/definitions/models.InteractionData'
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.ErrorResponse'
+      summary: Get detailed interaction data for multiple documents
+      tags:
+      - Internal
+securityDefinitions:
+  ApiKeyAuth:
+    description: 'JWT authorization token. Example: "Bearer {token}"'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

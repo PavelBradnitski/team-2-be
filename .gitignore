@@ -4,3 +4,5 @@
 # Ignore binaries
 *.exe
 *.out
+
+git-credentials
