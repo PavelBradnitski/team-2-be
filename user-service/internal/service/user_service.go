@@ -5,19 +5,26 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"regexp"
 	"strings"
 	"time"
 
+	"gitlab.ihub-2pmgames.by/brodnitski.pavel/auth-definitions/roles"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
 )
 
 var (
-	ErrEmailExists      = errors.New("пользователь с таким email уже существует")
-	ErrInvalidEmail     = errors.New("невалидный email")
-	ErrRequiredField    = errors.New("поле является обязательным")
-	ErrRoleNotSupported = errors.New("указанная роль не поддерживается")
+	ErrEmailExists         = errors.New("пользователь с таким email уже существует")
+	ErrInvalidEmail        = errors.New("невалидный email")
+	ErrRequiredField       = errors.New("поле является обязательным")
+	ErrRoleNotSupported    = errors.New("указанная роль не поддерживается")
+	ErrFieldTooLong        = errors.New("поле не должно превышать 255 символов")
+	ErrInvalidCharsInField = errors.New("недопустимые символы")
+	ErrInvalidEmailFormat  = errors.New("невалидный Email")
 )
+
+var isAlphaRegex = regexp.MustCompile(`^[\p{L}]+$`)
 
 // UserService содержит бизнес-логику для управления пользователями.
 type UserService struct {
@@ -40,25 +47,46 @@ type CreateUserArgs struct {
 	FirstName string
 	LastName  string
 	Email     string
-	Role      models.UserRole
+	Role      string
 }
 
 // CreateUser - главный метод для создания пользователя (ADM-1.3, ADD-1.3.1).
 func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*models.User, error) {
-	args.Email = strings.ToLower(strings.TrimSpace(args.Email))
+	// Проверка валидности FirstName
+	args.FirstName = strings.TrimSpace(args.FirstName)
 	if args.FirstName == "" {
-		return nil, fmt.Errorf("%w: Имя", ErrRequiredField)
+		return nil, fmt.Errorf(`%w: Поле "Имя" не должно быть пустым`, ErrRequiredField)
 	}
+	if len(args.FirstName) > 255 {
+		return nil, fmt.Errorf(`%w: Имя`, ErrFieldTooLong)
+	}
+	if !isAlphaRegex.MatchString(args.FirstName) {
+		return nil, fmt.Errorf(`%w в поле "Имя"`, ErrInvalidCharsInField)
+	}
+
+	// Проверка валидности LastName
+	args.LastName = strings.TrimSpace(args.LastName)
 	if args.LastName == "" {
-		return nil, fmt.Errorf("%w: Фамилия", ErrRequiredField)
+		return nil, fmt.Errorf(`%w: Поле "Фамилия" не должно быть пустым`, ErrRequiredField)
 	}
+	if len(args.LastName) > 255 {
+		return nil, fmt.Errorf(`%w: Фамилия`, ErrFieldTooLong)
+	}
+	if !isAlphaRegex.MatchString(args.LastName) {
+		return nil, fmt.Errorf(`%w в поле "Фамилия"`, ErrInvalidCharsInField)
+	}
+
+	// Проверка валидности Email
+	args.Email = strings.ToLower(strings.TrimSpace(args.Email))
 	if args.Email == "" {
 		return nil, fmt.Errorf("%w: Email", ErrRequiredField)
 	}
 
-	switch args.Role {
-	case models.RoleAdmin, models.RoleHR, models.RoleManager, models.RoleSpecialist:
-	default:
+	if !validateEmailFormat(args.Email) {
+		return nil, ErrInvalidEmailFormat
+	}
+
+	if !(roles.IsValid(args.Role)) {
 		return nil, ErrRoleNotSupported
 	}
 
@@ -70,30 +98,43 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 		return nil, fmt.Errorf("ошибка при проверке email: %w", err)
 	}
 
+	tx, err := s.repo.BeginTx(ctx)
+	if err != nil {
+		log.Printf("Ошибка начала транзакции: %v", err)
+		return nil, errors.New("внутренняя ошибка сервера")
+	}
+	defer tx.Rollback(ctx)
+	// TODO: добавить вызов profile-service с полями FirstName и LastName
 	now := time.Now()
 	user := &models.User{
-		FirstName: args.FirstName,
-		LastName:  args.LastName,
+		ProfileId: 1, // заменить на реальное значение из profile-service
+		// FirstName: args.FirstName,
+		// LastName:  args.LastName,
 		Email:     args.Email,
-		Role:      args.Role,
+		Role:      roles.Role(args.Role),
 		Status:    models.StatusPendingConfirmation,
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
 
-	if err := s.repo.Create(ctx, user); err != nil {
-		return nil, fmt.Errorf("не удалось создать пользователя: %w", err)
+	if err := s.repo.CreateInTx(ctx, tx, user); err != nil {
+		log.Printf("Ошибка создания пользователя в транзакции: %v", err)
+		return nil, errors.New("не удалось создать пользователя")
 	}
 
 	token, err := s.authService.GenerateSetPasswordToken(user.ID)
 	if err != nil {
-		// Это критическая ошибка, но пользователь уже создан.
-		// В идеале нужна транзакция, но пока просто логируем.
+		// Это критическая ошибка. Логируем ее.
 		log.Printf("КРИТИЧЕСКАЯ ОШИБКА: не удалось сгенерировать токен для пользователя %d: %v", user.ID, err)
-		return user, nil // Возвращаем пользователя, но без отправки письма
+		return nil, errors.New("внутренняя ошибка сервера")
 	}
 
-	// 6. Отправляем email
+	if err := tx.Commit(ctx); err != nil {
+		log.Printf("Ошибка коммита транзакции: %v", err)
+		return nil, errors.New("внутренняя ошибка сервера")
+	}
+	// TODO: добавить механизм повтора или отправки воркеру
+	// Отправляем email
 	err = s.notifyService.SendSetPasswordEmail(user.Email, token)
 	if err != nil {
 		// Не считаем это фатальной ошибкой для API-ответа.
@@ -113,16 +154,13 @@ func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilte
 	if err != nil {
 		return nil, fmt.Errorf("не удалось получить список пользователей: %w", err)
 	}
-
+	// TODO: добавить вызов profile-service для получения first+last name
 	return users, nil
 }
 
 // UpdateUserRole обновляет роль для указанного пользователя.
-func (s *UserService) UpdateUserRole(ctx context.Context, userID int64, newRole models.UserRole) (*models.User, error) {
-	switch newRole {
-	case models.RoleAdmin, models.RoleHR, models.RoleManager, models.RoleSpecialist:
-		// Роль корректна
-	default:
+func (s *UserService) UpdateUserRole(ctx context.Context, userID int64, newRole string) (*models.User, error) {
+	if !roles.IsValid(newRole) {
 		return nil, ErrRoleNotSupported
 	}
 
@@ -134,7 +172,7 @@ func (s *UserService) UpdateUserRole(ctx context.Context, userID int64, newRole 
 		return nil, fmt.Errorf("не удалось найти пользователя для обновления: %w", err)
 	}
 
-	user.Role = newRole
+	user.Role = roles.Role(newRole)
 	user.UpdatedAt = time.Now()
 
 	if err := s.repo.Update(ctx, user); err != nil {
@@ -142,4 +180,56 @@ func (s *UserService) UpdateUserRole(ctx context.Context, userID int64, newRole 
 	}
 
 	return user, nil
+}
+
+// validateEmailFormat проверяет email
+func validateEmailFormat(email string) bool {
+	if len(email) > 250 {
+		return false
+	}
+
+	parts := strings.Split(email, "@")
+	if len(parts) != 2 {
+		return false
+	}
+	localPart := parts[0]
+	domainPart := parts[1]
+
+	if localPart == "" || domainPart == "" {
+		return false
+	}
+
+	if strings.Contains(email, " ") {
+		return false
+	}
+
+	// --- Валидация Local part ---
+	if strings.HasPrefix(localPart, ".") || strings.HasSuffix(localPart, ".") {
+		return false
+	}
+	if strings.Contains(localPart, "..") {
+		return false
+	}
+
+	for _, r := range localPart {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' || r == '+') {
+			return false
+		}
+	}
+
+	// --- Валидация Domain part ---
+	if !strings.Contains(domainPart, ".") {
+		return false
+	}
+	if strings.HasPrefix(domainPart, "-") || strings.HasSuffix(domainPart, "-") {
+		return false
+	}
+
+	for _, r := range domainPart {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '-') {
+			return false
+		}
+	}
+
+	return true
 }
