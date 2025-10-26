@@ -56,7 +56,8 @@ MINIO_USE_SSL=false
 Все сервисы, включая `file-storage-service`, базу данных и MinIO, запускаются одной командой из **корневой папки проекта**.
 
 ```bash
-docker-compose up --build
+# Находясь в директории с docker-compose.yml
+make rebuild
 ```
 
 После успешного запуска будут доступны:
