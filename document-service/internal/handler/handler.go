@@ -7,30 +7,13 @@ import (
 	"log"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/dto"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/service"
 
 	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt"
 )
-
-// ErrorResponse defines the structure for API error responses.
-type ErrorResponse struct {
-	Error string `json:"error" example:"Invalid document ID"`
-}
-
-// SuccessResponse defines the structure for generic success messages.
-type SuccessResponse struct {
-	Message string `json:"message" example:"Document updated successfully"`
-}
-
-// CreateResponse defines the structure for the response after creating a resource.
-type CreateResponse struct {
-	ID int64 `json:"id" example:"1"`
-}
 
 // Handler инкапсулирует логику обработки HTTP-запросов.
 type Handler struct {
@@ -66,61 +49,6 @@ func (h *Handler) RegisterRoutes(router *gin.Engine) {
 	}
 }
 
-func (h *Handler) authMiddleware() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		authHeader := c.GetHeader("Authorization")
-		if authHeader == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, ErrorResponse{Error: "Authorization header is missing"})
-			return
-		}
-
-		headerParts := strings.Split(authHeader, " ")
-		if len(headerParts) != 2 || headerParts[0] != "Bearer" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid Authorization header format"})
-			return
-		}
-
-		tokenString := headerParts[1]
-
-		token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
-			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
-			}
-			return []byte(h.jwtSecret), nil
-		})
-
-		if err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid token: " + err.Error()})
-			return
-		}
-
-		if claims, ok := token.Claims.(jwt.MapClaims); ok && token.Valid {
-			userIDFloat, ok := claims["user_id"].(float64)
-			if !ok {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid token: user_id claim is missing or not a number"})
-				return
-			}
-
-			audClaim, ok := claims["aud"].([]interface{})
-			if !ok || len(audClaim) == 0 {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid token: aud claim is missing"})
-				return
-			}
-			userRole, ok := audClaim[0].(string)
-			if !ok {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid token: user role in aud claim is not a string"})
-				return
-			}
-
-			c.Set("userID", int64(userIDFloat))
-			c.Set("userRole", userRole)
-			c.Next()
-		} else {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid token"})
-		}
-	}
-}
-
 func getUserClaims(c *gin.Context) (userID int64, userRole string, exists bool) {
 	idVal, ok1 := c.Get("userID")
 	roleVal, ok2 := c.Get("userRole")
@@ -144,61 +72,61 @@ func getUserClaims(c *gin.Context) (userID int64, userRole string, exists bool) 
 // @Param data formData string true "JSON string with document metadata (title, category, visible_to)"
 // @Security BearerAuth
 // @Success 201 {object} CreateResponse
-// @Failure 400 {object} ErrorResponse
-// @Failure 500 {object} ErrorResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
 // @Router /documents [post]
 func (h *Handler) createDocument(c *gin.Context) {
 	var input dto.CreateDocumentInput
 	dataString := c.PostForm("data")
 	if err := json.Unmarshal([]byte(dataString), &input); err != nil {
-		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "Invalid JSON in 'data' form field: " + err.Error()})
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid JSON in 'data' form field: " + err.Error()})
 		return
 	}
 
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
-		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "File 'file' is missing: " + err.Error()})
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "File 'file' is missing: " + err.Error()})
 		return
 	}
 	file, err := fileHeader.Open()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "Failed to open uploaded file"})
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to open uploaded file"})
 		return
 	}
 	defer file.Close()
 
 	authorID, _, exists := getUserClaims(c)
 	if !exists {
-		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid user claims in token"})
+		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
 
 	docID, err := h.service.CreateDocument(c.Request.Context(), input, authorID, fileHeader.Filename, file)
 	if err != nil {
 		log.Printf("Error creating document: %v", err)
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "Failed to create document"})
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to create document"})
 		return
 	}
 
-	c.JSON(http.StatusCreated, CreateResponse{ID: docID})
+	c.JSON(http.StatusCreated, dto.CreateResponse{ID: docID})
 }
 
 func (h *Handler) getDocumentByID(c *gin.Context) {
 	idParam := c.Param("id")
 	docID, err := strconv.ParseInt(idParam, 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "Invalid document ID"})
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid document ID"})
 		return
 	}
 	userID, _, exists := getUserClaims(c)
 	if !exists {
-		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid user claims in token"})
+		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
 	response, err := h.service.GetDocumentDetails(c.Request.Context(), docID, userID)
 	if err != nil {
 		log.Printf("Failed to retrieve documents: %v\n", err)
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "Failed to retrieve documents"})
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve documents"})
 		return
 	}
 	c.JSON(http.StatusOK, response)
@@ -213,13 +141,13 @@ func (h *Handler) getDocumentByID(c *gin.Context) {
 // @Param sort_order query string false "Sort order (asc, desc)"
 // @Security BearerAuth
 // @Success 200 {array} dto.DocumentListItemResponse  // << ОБНОВЛЕНО
-// @Failure 500 {object} ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
 // @Router /documents [get]
 func (h *Handler) listDocuments(c *gin.Context) {
 	// Получаем userID и userRole из токена
 	userID, userRole, exists := getUserClaims(c)
 	if !exists {
-		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid user claims in token"})
+		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
 
@@ -238,7 +166,7 @@ func (h *Handler) listDocuments(c *gin.Context) {
 	documents, err := h.service.ListDocuments(c.Request.Context(), params, userID, userRole)
 	if err != nil {
 		log.Printf("Error listing documents: %v", err)
-		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "Failed to retrieve documents"})
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve documents"})
 		return
 	}
 
@@ -253,9 +181,9 @@ func (h *Handler) listDocuments(c *gin.Context) {
 // @Param id path int true "Document ID"
 // @Param document body dto.UpdateDocumentInput true "New Document Data"
 // @Success 200 {object} SuccessResponse
-// @Failure 400 {object} ErrorResponse
-// @Failure 404 {object} ErrorResponse
-// @Failure 500 {object} ErrorResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
 // @Router /documents/{id} [put]
 func (h *Handler) updateDocument(c *gin.Context) {
 	idParam := c.Param("id")
@@ -279,7 +207,7 @@ func (h *Handler) updateDocument(c *gin.Context) {
 
 	userID, userRole, exists := getUserClaims(c)
 	if !exists {
-		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid user claims in token"})
+		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
 
@@ -287,12 +215,12 @@ func (h *Handler) updateDocument(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrDocumentNotFound):
-			c.JSON(http.StatusNotFound, ErrorResponse{Error: err.Error()})
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: err.Error()})
 		case errors.Is(err, service.ErrForbidden):
-			c.JSON(http.StatusForbidden, ErrorResponse{Error: err.Error()})
+			c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: err.Error()})
 		default:
 			log.Printf("Error updating document: %v", err)
-			c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "Failed to update document"})
+			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to update document"})
 		}
 		return
 	}
@@ -308,9 +236,9 @@ func (h *Handler) updateDocument(c *gin.Context) {
 // @Param id path int true "Document ID"
 // @Param document body dto.PatchDocumentInput true "Fields to Update"
 // @Success 200 {object} SuccessResponse
-// @Failure 400 {object} ErrorResponse
-// @Failure 404 {object} ErrorResponse
-// @Failure 500 {object} ErrorResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
 // @Router /documents/{id} [patch]
 func (h *Handler) patchDocument(c *gin.Context) {
 	idParam := c.Param("id")
@@ -334,7 +262,7 @@ func (h *Handler) patchDocument(c *gin.Context) {
 
 	userID, userRole, exists := getUserClaims(c)
 	if !exists {
-		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid user claims in token"})
+		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
 
@@ -342,12 +270,12 @@ func (h *Handler) patchDocument(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrDocumentNotFound):
-			c.JSON(http.StatusNotFound, ErrorResponse{Error: err.Error()})
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: err.Error()})
 		case errors.Is(err, service.ErrForbidden):
-			c.JSON(http.StatusForbidden, ErrorResponse{Error: err.Error()})
+			c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: err.Error()})
 		default:
 			log.Printf("Error patching document: %v", err)
-			c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "Failed to patch document"})
+			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to patch document"})
 		}
 		return
 	}
@@ -361,9 +289,9 @@ func (h *Handler) patchDocument(c *gin.Context) {
 // @Produce json
 // @Param id path int true "Document ID"
 // @Success 204 "No Content"
-// @Failure 400 {object} ErrorResponse
-// @Failure 404 {object} ErrorResponse
-// @Failure 500 {object} ErrorResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
 // @Router /documents/{id} [delete]
 func (h *Handler) deleteDocument(c *gin.Context) {
 	idParam := c.Param("id")
@@ -375,7 +303,7 @@ func (h *Handler) deleteDocument(c *gin.Context) {
 
 	userID, userRole, exists := getUserClaims(c)
 	if !exists {
-		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "Invalid user claims in token"})
+		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
 
@@ -383,12 +311,12 @@ func (h *Handler) deleteDocument(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrDocumentNotFound):
-			c.JSON(http.StatusNotFound, ErrorResponse{Error: err.Error()})
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: err.Error()})
 		case errors.Is(err, service.ErrForbidden):
-			c.JSON(http.StatusForbidden, ErrorResponse{Error: err.Error()})
+			c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: err.Error()})
 		default:
 			log.Printf("Error deleting document: %v", err)
-			c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "Failed to delete document"})
+			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to delete document"})
 		}
 		return
 	}
