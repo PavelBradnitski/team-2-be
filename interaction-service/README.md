@@ -84,9 +84,10 @@ interaction-service/
     ```
 
 3.  **Запустите сервис:**
-    ```bash
-    docker-compose up --build
-    ```
+```bash
+# Находясь в директории с docker-compose.yml
+make rebuild
+```
 
 #### Способ 2: Локальный запуск (для разработки)
 

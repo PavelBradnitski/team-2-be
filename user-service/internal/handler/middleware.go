@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
+	"gitlab.ihub-2pmgames.by/brodnitski.pavel/auth-definitions/roles"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
 )
 
@@ -44,7 +44,7 @@ func AuthMiddleware(authService *service.AuthService) gin.HandlerFunc {
 }
 
 // RoleAuthMiddleware создает middleware для проверки роли пользователя.
-func RoleAuthMiddleware(allowedRoles ...models.UserRole) gin.HandlerFunc {
+func RoleAuthMiddleware(allowedRoles ...roles.Role) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		userRole, exists := c.Get(CtxUserRole)
 		if !exists {
@@ -52,7 +52,7 @@ func RoleAuthMiddleware(allowedRoles ...models.UserRole) gin.HandlerFunc {
 			return
 		}
 
-		currentUserRole := models.UserRole(userRole.(string))
+		currentUserRole := roles.Role(userRole.(string))
 		isAllowed := false
 		for _, allowedRole := range allowedRoles {
 			if currentUserRole == allowedRole {

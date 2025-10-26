@@ -1,5 +1,20 @@
 package dto
 
+// ErrorResponse defines the structure for API error responses.
+type ErrorResponse struct {
+	Error string `json:"error" example:"Invalid document ID"`
+}
+
+// SuccessResponse defines the structure for generic success messages.
+type SuccessResponse struct {
+	Message string `json:"message" example:"Document updated successfully"`
+}
+
+// CreateResponse defines the structure for the response after creating a resource.
+type CreateResponse struct {
+	ID int64 `json:"id" example:"1"`
+}
+
 // CreateDocumentInput определяет входные данные для создания документа.
 type CreateDocumentInput struct {
 	Title     string   `json:"title" binding:"required" example:"Квартальный отчет"`

@@ -14,6 +14,7 @@ require (
 	github.com/swaggo/files v1.0.1
 	github.com/swaggo/gin-swagger v1.6.1
 	github.com/swaggo/swag v1.16.6
+	gitlab.ihub-2pmgames.by/brodnitski.pavel/auth-definitions v1.0.0
 	golang.org/x/crypto v0.43.0
 )
 

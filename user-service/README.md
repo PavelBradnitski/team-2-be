@@ -62,9 +62,10 @@
     Заполните `.env` необходимыми значениями.
 
 3.  **Запустите проект:**
-    ```bash
-    docker-compose up --build
-    ```
+```bash
+# Находясь в директории с docker-compose.yml
+make rebuild
+```
 
 Сервис будет доступен по адресу: `http://localhost:8080`.
 

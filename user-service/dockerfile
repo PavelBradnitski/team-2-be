@@ -1,25 +1,32 @@
-# team-2-be/user-service/Dockerfile
+# --- ЭТАП СБОРКИ (BUILDER) ---
 FROM golang:1.24-alpine AS builder
+
 WORKDIR /app
 
-# --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
+RUN apk add --no-cache git
 
-# Копируем go.mod/sum нашего сервиса
+RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
+
 COPY user-service/go.mod user-service/go.sum ./
-RUN go mod download
 
-# Копируем исходники нашего сервиса
+# 4. Скачиваем зависимости, используя Docker Build Secrets
+RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
+    git config --global credential.helper store && \
+    go mod download
+
 COPY user-service/ ./
 
 COPY user-service/migrations ./migrations
 
-# Путь к main.go относительный скопированных файлов
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o auth-server ./cmd/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o auth-server ./cmd/
 
-# --- Финальный образ ---
+
+# --- ЭТАП РЕЛИЗА (RELEASE) ---
 FROM scratch
 WORKDIR /app
+
 COPY --from=builder /app/auth-server .
 COPY --from=builder /app/migrations ./migrations
+
 EXPOSE 8080
 CMD ["./auth-server"]

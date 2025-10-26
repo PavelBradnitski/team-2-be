@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
 )
@@ -51,7 +50,7 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 		FirstName: req.FirstName,
 		LastName:  req.LastName,
 		Email:     req.Email,
-		Role:      models.UserRole(req.Role),
+		Role:      req.Role,
 	}
 
 	user, err := h.userService.CreateUser(c.Request.Context(), args)
@@ -60,7 +59,11 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 			return
 		}
-		if errors.Is(err, service.ErrRequiredField) || errors.Is(err, service.ErrRoleNotSupported) {
+		if errors.Is(err, service.ErrRequiredField) ||
+			errors.Is(err, service.ErrRoleNotSupported) ||
+			errors.Is(err, service.ErrFieldTooLong) ||
+			errors.Is(err, service.ErrInvalidCharsInField) ||
+			errors.Is(err, service.ErrInvalidEmailFormat) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
@@ -69,11 +72,11 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера"})
 		return
 	}
-
 	response := UserResponse{
 		ID:        user.ID,
-		FirstName: user.FirstName,
-		LastName:  user.LastName,
+		ProfileId: user.ProfileId,
+		// FirstName: user.FirstName,
+		// LastName:  user.LastName,
 		Email:     user.Email,
 		Role:      string(user.Role),
 		Status:    string(user.Status),
@@ -133,8 +136,9 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 	for _, user := range users {
 		responses = append(responses, UserResponse{
 			ID:        user.ID,
-			FirstName: user.FirstName,
-			LastName:  user.LastName,
+			ProfileId: user.ProfileId,
+			// FirstName: user.FirstName,
+			// LastName:  user.LastName,
 			Email:     user.Email,
 			Role:      string(user.Role),
 			Status:    string(user.Status),
@@ -179,7 +183,7 @@ func (h *UserHandler) UpdateUserRole(c *gin.Context) {
 		return
 	}
 
-	user, err := h.userService.UpdateUserRole(c.Request.Context(), userID, models.UserRole(req.Role))
+	user, err := h.userService.UpdateUserRole(c.Request.Context(), userID, req.Role)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Пользователь не найден"})
@@ -195,8 +199,9 @@ func (h *UserHandler) UpdateUserRole(c *gin.Context) {
 
 	response := UserResponse{
 		ID:        user.ID,
-		FirstName: user.FirstName,
-		LastName:  user.LastName,
+		ProfileId: user.ProfileId,
+		// FirstName: user.FirstName,
+		// LastName:  user.LastName,
 		Email:     user.Email,
 		Role:      string(user.Role),
 		Status:    string(user.Status),

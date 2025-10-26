@@ -4,7 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models" // Замените project-name на имя вашего модуля
+	"github.com/jackc/pgx/v5"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 )
 
 // ErrNotFound - стандартная ошибка для случаев, когда запись не найдена в хранилище.
@@ -19,7 +20,8 @@ type UserFilter struct {
 
 // UserRepository определяет методы для взаимодействия с хранилищем пользователей.
 type UserRepository interface {
-	Create(ctx context.Context, user *models.User) error
+	BeginTx(ctx context.Context) (pgx.Tx, error)
+	CreateInTx(ctx context.Context, tx pgx.Tx, user *models.User) error
 	FindByEmail(ctx context.Context, email string) (*models.User, error)
 	List(ctx context.Context, filter UserFilter) ([]models.User, error)
 	Update(ctx context.Context, user *models.User) error
