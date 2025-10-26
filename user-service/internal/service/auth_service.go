@@ -137,7 +137,7 @@ func (s *AuthService) SetPassword(ctx context.Context, token, password string) e
 
 // GenerateAccessToken создает JWT для аутентифицированной сессии пользователя.
 // Срок жизни - 72 часа.
-func (s *AuthService) GenerateAccessToken(userID int64, userRole models.UserRole) (string, error) {
+func (s *AuthService) GenerateAccessToken(userID int64, userRole string) (string, error) {
 	claims := AuthClaims{
 		UserID: userID,
 		RegisteredClaims: jwt.RegisteredClaims{
@@ -177,7 +177,7 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (string
 		return "", ErrInvalidCredentials
 	}
 
-	return s.GenerateAccessToken(user.ID, user.Role)
+	return s.GenerateAccessToken(user.ID, string(user.Role))
 }
 
 // ValidateAccessToken проверяет access токен и возвращает claims из него.
