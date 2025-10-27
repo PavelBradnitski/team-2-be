@@ -231,6 +231,9 @@ github.com/xhit/go-str2duration/v2 v2.1.0/go.mod h1:ohY8p+0f07DiV6Em5LKB0s2YpLtX
 github.com/youmark/pkcs8 v0.0.0-20181117223130-1be2e3e5546d/go.mod h1:rHwXgn7JulP+udvsHwJoVG1YGAP6VLg4y9I5dyZdqmA=
 github.com/zeebo/xxh3 v1.0.2/go.mod h1:5NWz9Sef7zIDm2JHfFlcQvNekmcEl9ekUZQQKCYaDcA=
 gitlab.com/nyarla/go-crypt v0.0.0-20160106005555-d9a5dc2b789b/go.mod h1:T3BPAOm2cqquPa0MKWeNkmOM5RQsRhkrwMWonFMN7fE=
+gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions v1.0.0/go.mod h1:bGhuH1/R2LBt7OGOBRrGiecEsVrunp458x4mL9H/sCw=
+gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions v1.0.1 h1:B7TaUptVzW1CNcTovq5d1E3IYZZ18Dz/VEq/Zi2hnCY=
+gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions v1.0.1/go.mod h1:YTEC/po4q0oe7iTCZ3Fyf53K9JH7HEwct4R0h2VrUic=
 go.mongodb.org/mongo-driver v1.7.5/go.mod h1:VXEWRZ6URJIkUq2SCAyapmhH0ZLRBP+FT4xhp5Zvxng=
 go.opencensus.io v0.18.0/go.mod h1:vKdFvxhtzZ9onBp9VKHK8z/sRpBMnKAsufL7wlDrCOA=
 go.opencensus.io v0.24.0/go.mod h1:vNK8G9p7aAivkbmorf4v+7Hgx+Zs0yY+0fOtgBfjQKo=

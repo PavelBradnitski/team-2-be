@@ -1,21 +1,23 @@
 package main
 
 import (
-	"log"
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/config"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/database"
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/handler"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/service"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/storage"
-
-	"github.com/gin-gonic/gin"
-
-	"github.com/joho/godotenv"
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
-	_ "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/docs"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/pkg/config"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/pkg/logger"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/pkg/migrations"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/pkg/postgres"
+	"go.uber.org/fx"
+	"go.uber.org/fx/fxevent"
 )
 
 // @title File Storage Service API
@@ -32,40 +34,82 @@ import (
 // @host localhost:8081
 // @BasePath /api/v1
 func main() {
-	if err := godotenv.Load(); err != nil {
-		log.Println("No .env file found")
+	app := fx.New(
+		// --- Провайдеры (Provide) ---
+		// Объединяем все в один вызов fx.Provide для чистоты
+		fx.Provide(
+			// Базовые компоненты
+			config.Load,
+			func(cfg *config.Config) *slog.Logger {
+				return logger.New(cfg.Env)
+			},
+
+			func(cfg *config.Config) config.PostgresConfig {
+				return cfg.Postgres
+			},
+			func(cfg *config.Config) config.MinioConfig {
+				return cfg.Minio
+			},
+
+			// Компоненты инфраструктуры
+			postgres.NewPostgresDB,
+			func(log *slog.Logger, cfg *config.Config) (storage.FileStorage, error) {
+				return storage.NewMinioClient(log, cfg)
+			},
+
+			// Слой данных
+			func(log *slog.Logger, db *pgxpool.Pool) repository.FileRepository {
+				return repository.NewPostgresFileRepository(log, db)
+			},
+
+			// Слой бизнес-логики
+			service.NewFileService,
+
+			// Слой API (хендлеры и роутер)
+			handler.NewFileHandler,
+			handler.NewRouter,
+		),
+
+		// --- ЛОГИРОВАНИЕ САМОГО FX ---
+		fx.WithLogger(func(log *slog.Logger) fxevent.Logger {
+			return &fxevent.SlogLogger{Logger: log}
+		}),
+
+		// --- Потребители (Invoke) ---
+		fx.Invoke(invokeMigrations),
+		fx.Invoke(runServer),
+	)
+
+	app.Run()
+}
+
+func invokeMigrations(log *slog.Logger, cfg config.PostgresConfig) {
+	if err := migrations.Apply(log, cfg); err != nil {
+		log.Error("Ошибка применения миграций", slog.Any("error", err))
+		panic(err)
 	}
-	cfg, err := config.Load()
-	if err != nil {
-		log.Fatalf("Ошибка при загрузке конфигурации: %v", err)
+}
+
+// runServer регистрирует хуки для graceful start/stop HTTP-сервера.
+func runServer(lc fx.Lifecycle, router *gin.Engine, log *slog.Logger, cfg *config.Config) {
+	srv := &http.Server{
+		Addr:    fmt.Sprintf(":%s", cfg.ServerPort),
+		Handler: router,
 	}
 
-	log.Println("Запуск миграций базы данных...")
-	database.RunMigrations(cfg.Postgres, cfg.MigrationsPath)
-
-	dbPool, err := repository.NewDBPool(cfg.Postgres)
-	if err != nil {
-		log.Fatalf("Не удалось подключиться к базе данных: %v", err)
-	}
-	defer dbPool.Close()
-	log.Println("Успешное подключение к базе данных.")
-
-	minioClient, err := storage.NewMinioClient(cfg.Minio)
-	if err != nil {
-		log.Fatalf("Не удалось инициализировать MinIO клиент: %v", err)
-	}
-	log.Println("Успешное подключение к MinIO.")
-
-	fileRepo := repository.NewPostgresFileRepository(dbPool)
-	fileService := service.NewFileService(fileRepo, minioClient, cfg.Minio)
-	fileHandler := handler.NewFileHandler(fileService)
-
-	router := gin.Default()
-	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-	fileHandler.RegisterRoutes(router)
-
-	log.Printf("Запуск сервера на порту :%s", cfg.ServerPort)
-	if err := router.Run(":" + cfg.ServerPort); err != nil {
-		log.Fatalf("Не удалось запустить сервер: %v", err)
-	}
+	lc.Append(fx.Hook{
+		OnStart: func(ctx context.Context) error {
+			log.Info("Сервер запускается", slog.String("port", cfg.ServerPort))
+			go func() {
+				if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+					log.Error("Не удалось запустить сервер", slog.String("error", err.Error()))
+				}
+			}()
+			return nil
+		},
+		OnStop: func(ctx context.Context) error {
+			log.Info("Сервер останавливается")
+			return srv.Shutdown(ctx)
+		},
+	})
 }

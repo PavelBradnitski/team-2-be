@@ -2,22 +2,34 @@ package service
 
 import (
 	"fmt"
+	"log/slog"
 	"net/smtp"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/config"
+	"go.uber.org/fx"
 )
+
+type NotificationServiceParams struct {
+	fx.In
+
+	Log         *slog.Logger
+	SMTPConfig  config.SMTPConfig
+	FrontendURL string `name:"frontendURL"`
+}
 
 // NotificationService отвечает за отправку уведомлений (например, email).
 type NotificationService struct {
+	log         *slog.Logger
 	smtpConfig  config.SMTPConfig
 	frontendURL string
 }
 
 // NewNotificationService создает новый экземпляр NotificationService.
-func NewNotificationService(smtpConfig config.SMTPConfig, frontendURL string) *NotificationService {
+func NewNotificationService(params NotificationServiceParams) *NotificationService {
 	return &NotificationService{
-		smtpConfig:  smtpConfig,
-		frontendURL: frontendURL,
+		log:         params.Log,
+		smtpConfig:  params.SMTPConfig,
+		frontendURL: params.FrontendURL,
 	}
 }
 
@@ -38,11 +50,29 @@ func (s *NotificationService) SendSetPasswordEmail(toEmail, token string) error 
 		body + "\r\n")
 
 	addr := fmt.Sprintf("%s:%s", s.smtpConfig.Host, s.smtpConfig.Port)
+
+	s.log.Info(
+		"Попытка отправки email для установки пароля",
+		slog.String("recipient", toEmail),
+		slog.String("smtp_host", s.smtpConfig.Host),
+	)
+
 	err := smtp.SendMail(addr, nil, s.smtpConfig.Sender, []string{toEmail}, msg)
 
 	if err != nil {
+		s.log.Error(
+			"Не удалось отправить email через SMTP",
+			slog.String("recipient", toEmail),
+			slog.String("smtp_host", s.smtpConfig.Host),
+			slog.Any("error", err),
+		)
 		return fmt.Errorf("не удалось отправить email: %w", err)
 	}
+
+	s.log.Info(
+		"Email для установки пароля успешно отправлен",
+		slog.String("recipient", toEmail),
+	)
 
 	return nil
 }

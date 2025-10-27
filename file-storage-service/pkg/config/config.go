@@ -1,6 +1,10 @@
 package config
 
-import "os"
+import (
+	"os"
+
+	"github.com/joho/godotenv"
+)
 
 // PostgresConfig хранит параметры для подключения к базе данных PostgreSQL.
 type PostgresConfig struct {
@@ -36,29 +40,32 @@ type MinioConfig struct {
 
 // Config содержит всю конфигурацию приложения.
 type Config struct {
+	Env            string
+	ServerPort     string
+	MigrationsPath string
 	Postgres       PostgresConfig
 	Minio          MinioConfig
-	MigrationsPath string
-	ServerPort     string
 }
 
 // Load загружает конфигурацию из переменных окружения.
 func Load() (*Config, error) {
-	// Здесь можно добавить проверку на обязательные переменные
+	// Загружаем .env файл, если он существует. Ошибку игнорируем, т.к. в Docker'е переменных может и не быть.
+	_ = godotenv.Load()
 
 	port := os.Getenv("FILE_STORAGE_PORT")
 	if port == "" {
-		port = "8081" // Значение по умолчанию
+		port = "8081"
 	}
 
 	migrationsPath := os.Getenv("MIGRATIONS_PATH")
 	if migrationsPath == "" {
-		migrationsPath = "migrations" // Значение по умолчанию
+		migrationsPath = "migrations"
 	}
 
 	cfg := &Config{
 		ServerPort:     port,
 		MigrationsPath: migrationsPath,
+		Env:            os.Getenv("ENV_MODE"),
 		Postgres: PostgresConfig{
 			User:     os.Getenv("DB_USER"),
 			Password: os.Getenv("DB_PASSWORD"),
