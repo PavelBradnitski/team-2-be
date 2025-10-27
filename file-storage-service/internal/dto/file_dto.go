@@ -15,8 +15,8 @@ type FileUploadResponse struct {
 	CreatedAt    time.Time `json:"created_at" example:"2025-10-22T15:04:05Z"`
 }
 
-// GenericError используется для стандартных сообщений об ошибках
-type GenericError struct {
+// ErrorResponse используется для стандартных сообщений об ошибках
+type ErrorResponse struct {
 	Error string `json:"error" example:"Сообщение об ошибке"`
 }
 

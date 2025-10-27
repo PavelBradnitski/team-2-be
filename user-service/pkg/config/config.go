@@ -26,6 +26,7 @@ type SMTPConfig struct {
 type AppConfig struct {
 	JWTSecret   string // Секретный ключ для подписи JWT
 	FrontendURL string // URL фронтенда для генерации ссылок в письмах
+	Env         string // определяем prod или dev для логгера
 }
 
 // Config - это общая структура конфигурации для всего приложения.
@@ -42,7 +43,7 @@ func Load() (*Config, error) {
 	_ = godotenv.Load()
 
 	cfg := &Config{
-		ServerPort: getEnv("USER_SERVICE_PORT", "8080"),
+		ServerPort: os.Getenv("USER_SERVICE_PORT"),
 		DB: PostgresConfig{
 			User:     os.Getenv("DB_USER"),
 			Password: os.Getenv("DB_PASSWORD"),
@@ -58,16 +59,9 @@ func Load() (*Config, error) {
 		App: AppConfig{
 			JWTSecret:   os.Getenv("JWT_SECRET"),
 			FrontendURL: os.Getenv("FRONTEND_URL"),
+			Env:         os.Getenv("ENV_MODE"),
 		},
 	}
 
 	return cfg, nil
-}
-
-// getEnv - вспомогательная функция для чтения переменных с fallback-значением.
-func getEnv(key, fallback string) string {
-	if value, ok := os.LookupEnv(key); ok {
-		return value
-	}
-	return fallback
 }

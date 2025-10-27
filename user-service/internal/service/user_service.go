@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
 
-	"gitlab.ihub-2pmgames.by/brodnitski.pavel/auth-definitions/roles"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
 )
@@ -28,17 +28,24 @@ var isAlphaRegex = regexp.MustCompile(`^[\p{L}]+$`)
 
 // UserService содержит бизнес-логику для управления пользователями.
 type UserService struct {
+	log           *slog.Logger
 	repo          repository.UserRepository
 	authService   *AuthService
 	notifyService *NotificationService
 }
 
 // NewUserService создает новый экземпляр UserService.
-func NewUserService(repo repository.UserRepository, authSvc *AuthService, notifySvc *NotificationService) *UserService {
+func NewUserService(
+	log *slog.Logger,
+	repo repository.UserRepository,
+	authService *AuthService,
+	notifyService *NotificationService,
+) *UserService {
 	return &UserService{
+		log:           log,
 		repo:          repo,
-		authService:   authSvc,
-		notifyService: notifySvc,
+		authService:   authService,
+		notifyService: notifyService,
 	}
 }
 
@@ -95,12 +102,17 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 		return nil, ErrEmailExists
 	}
 	if !errors.Is(err, repository.ErrNotFound) {
+		s.log.Error(
+			"Ошибка при проверке email в базе данных",
+			slog.String("email", args.Email),
+			slog.Any("error", err),
+		)
 		return nil, fmt.Errorf("ошибка при проверке email: %w", err)
 	}
 
 	tx, err := s.repo.BeginTx(ctx)
 	if err != nil {
-		log.Printf("Ошибка начала транзакции: %v", err)
+		s.log.Error("Ошибка начала транзакции", slog.Any("error", err))
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
 	defer tx.Rollback(ctx)
@@ -118,27 +130,44 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 	}
 
 	if err := s.repo.CreateInTx(ctx, tx, user); err != nil {
-		log.Printf("Ошибка создания пользователя в транзакции: %v", err)
+		s.log.Error(
+			"Ошибка создания пользователя в транзакции",
+			slog.String("email", user.Email),
+			slog.Any("error", err),
+		)
 		return nil, errors.New("не удалось создать пользователя")
 	}
 
 	token, err := s.authService.GenerateSetPasswordToken(user.ID)
 	if err != nil {
-		// Это критическая ошибка. Логируем ее.
-		log.Printf("КРИТИЧЕСКАЯ ОШИБКА: не удалось сгенерировать токен для пользователя %d: %v", user.ID, err)
+		s.log.Error(
+			"КРИТИЧЕСКАЯ ОШИБКА: не удалось сгенерировать токен",
+			slog.Int64("user_id", user.ID),
+			slog.Any("error", err),
+		)
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		log.Printf("Ошибка коммита транзакции: %v", err)
+		s.log.Error(
+			"Ошибка коммита транзакции при создании пользователя",
+			slog.Int64("user_id", user.ID),
+			slog.Any("error", err),
+		)
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
+
+	s.log.Info("Пользователь успешно создан и сохранен в БД", slog.Int64("user_id", user.ID), slog.String("email", user.Email))
 	// TODO: добавить механизм повтора или отправки воркеру
 	// Отправляем email
 	err = s.notifyService.SendSetPasswordEmail(user.Email, token)
 	if err != nil {
-		// Не считаем это фатальной ошибкой для API-ответа.
-		log.Printf("ОШИБКА: не удалось отправить письмо для установки пароля пользователю %s: %v", user.Email, err)
+		s.log.Warn( // Используем Warn, т.к. ошибка не фатальная
+			"Не удалось отправить письмо для установки пароля",
+			slog.String("email", user.Email),
+			slog.String("token", token),
+			slog.Any("error", err),
+		)
 	}
 
 	return user, nil
@@ -149,10 +178,15 @@ func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilte
 	if filter.Limit == 0 {
 		filter.Limit = 20
 	}
-
+	s.log.Debug("Получение списка пользователей", slog.Any("filter", filter))
 	users, err := s.repo.List(ctx, filter)
 	if err != nil {
-		return nil, fmt.Errorf("не удалось получить список пользователей: %w", err)
+		s.log.Error(
+			"Не удалось получить список пользователей из репозитория",
+			slog.Any("filter", filter),
+			slog.Any("error", err),
+		)
+		return nil, errors.New("внутренняя ошибка сервера")
 	}
 	// TODO: добавить вызов profile-service для получения first+last name
 	return users, nil
@@ -169,16 +203,32 @@ func (s *UserService) UpdateUserRole(ctx context.Context, userID int64, newRole 
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, err
 		}
-		return nil, fmt.Errorf("не удалось найти пользователя для обновления: %w", err)
+		s.log.Error(
+			"Ошибка поиска пользователя для обновления роли",
+			slog.Int64("user_id", userID),
+			slog.Any("error", err),
+		)
+		return nil, errors.New("внутренняя ошибка сервера")
 	}
-
+	oldRole := user.Role
 	user.Role = roles.Role(newRole)
 	user.UpdatedAt = time.Now()
 
 	if err := s.repo.Update(ctx, user); err != nil {
-		return nil, fmt.Errorf("не удалось обновить пользователя: %w", err)
+		s.log.Error(
+			"Ошибка обновления роли пользователя в репозитории",
+			slog.Int64("user_id", userID),
+			slog.String("new_role", newRole),
+			slog.Any("error", err),
+		)
+		return nil, errors.New("внутренняя ошибка сервера")
 	}
-
+	s.log.Info(
+		"Роль пользователя успешно обновлена",
+		slog.Int64("user_id", userID),
+		slog.String("old_role", string(oldRole)),
+		slog.String("new_role", newRole),
+	)
 	return user, nil
 }
 

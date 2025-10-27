@@ -1,14 +1,22 @@
 package main
 
 import (
+	"context"
 	"fmt"
-	"log"
+	"log/slog"
+	"net/http"
 
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/handler"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/config"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/logger"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/migrations"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/postgres"
+	"go.uber.org/fx"
+	"go.uber.org/fx/fxevent"
 )
 
 // @title User Service API
@@ -22,32 +30,93 @@ import (
 // @in header
 // @name Authorization
 func main() {
-	cfg, err := config.Load()
-	if err != nil {
-		log.Fatalf("Ошибка загрузки конфигурации: %v", err)
+	app := fx.New(
+		// Базовые компоненты: конфиг и логгер
+		fx.Provide(config.Load),
+		fx.Provide(func(cfg *config.Config) *slog.Logger {
+			return logger.New(cfg.App.Env)
+		}),
+		fx.Provide(func(cfg *config.Config) config.PostgresConfig {
+			return cfg.DB
+		}),
+		fx.Provide(func(cfg *config.Config) config.SMTPConfig {
+			return cfg.SMTP
+		}),
+		fx.Provide(
+			fx.Annotate(
+				func(cfg *config.Config) string {
+					return cfg.App.FrontendURL
+				},
+				fx.ResultTags(`name:"frontendURL"`), // Имя совпадает с тегом в NotificationServiceParams
+			),
+		),
+		fx.Provide(
+			fx.Annotate(
+				func(cfg *config.Config) string {
+					return cfg.App.JWTSecret
+				},
+				fx.ResultTags(`name:"jwtSecret"`), // Имя совпадает с тегом в AuthServiceParams
+			),
+		),
+		// Подключение к БД
+		fx.Provide(postgres.NewPostgresDB),
+
+		// Репозиторий
+		fx.Provide(func(log *slog.Logger, db *pgxpool.Pool) repository.UserRepository {
+			return repository.NewPostgresUserRepository(log, db)
+		}),
+
+		// Сервисы
+		fx.Provide(service.NewAuthService),
+		fx.Provide(service.NewNotificationService),
+		fx.Provide(service.NewUserService),
+
+		// Хендлеры
+		fx.Provide(handler.NewUserHandler),
+		fx.Provide(handler.NewAuthHandler),
+
+		// Роутер
+		fx.Provide(handler.SetupRouter),
+
+		// --- ЛОГИРОВАНИЕ САМОГО FX ---
+		fx.WithLogger(func(log *slog.Logger) fxevent.Logger {
+			return &fxevent.SlogLogger{Logger: log}
+		}),
+
+		// --- ДЕЙСТВИЯ (Invokes) ---
+		fx.Invoke(invokeMigrations),
+		fx.Invoke(runServer),
+	)
+
+	app.Run()
+}
+
+func invokeMigrations(log *slog.Logger, cfg *config.Config) {
+	if err := migrations.Apply(log, cfg.DB); err != nil {
+		log.Error("Ошибка применения миграций", slog.Any("error", err))
+		panic(err)
+	}
+}
+
+func runServer(lc fx.Lifecycle, router *gin.Engine, log *slog.Logger, cfg *config.Config) {
+	srv := &http.Server{
+		Addr:    fmt.Sprintf(":%s", cfg.ServerPort),
+		Handler: router,
 	}
 
-	if err := runMigrations(cfg.DB); err != nil {
-		log.Fatalf("Ошибка применения миграций: %v", err)
-	}
-
-	dbPool, err := postgres.NewPostgresDB(cfg.DB)
-	if err != nil {
-		log.Fatalf("Не удалось подключиться к базе данных: %v", err)
-	}
-	defer dbPool.Close()
-
-	userRepo := repository.NewPostgresUserRepository(dbPool)
-	authService := service.NewAuthService(userRepo, cfg.App.JWTSecret)
-	notificationService := service.NewNotificationService(cfg.SMTP, cfg.App.FrontendURL)
-	userService := service.NewUserService(userRepo, authService, notificationService)
-	userHandler := handler.NewUserHandler(userService)
-	authHandler := handler.NewAuthHandler(authService)
-
-	router := handler.SetupRouter(cfg, userHandler, authHandler, authService)
-
-	log.Printf("Сервер запускается на порту :%s", cfg.ServerPort)
-	if err := router.Run(fmt.Sprintf(":%s", cfg.ServerPort)); err != nil {
-		log.Fatalf("Не удалось запустить сервер: %v", err)
-	}
+	lc.Append(fx.Hook{
+		OnStart: func(ctx context.Context) error {
+			log.Info("Сервер запускается", slog.String("port", cfg.ServerPort))
+			go func() {
+				if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+					log.Error("Не удалось запустить сервер", slog.String("error", err.Error()))
+				}
+			}()
+			return nil
+		},
+		OnStop: func(ctx context.Context) error {
+			log.Info("Сервер останавливается")
+			return srv.Shutdown(ctx)
+		},
+	})
 }

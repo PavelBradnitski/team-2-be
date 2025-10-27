@@ -3,7 +3,7 @@ package models
 import (
 	"time"
 
-	"gitlab.ihub-2pmgames.by/brodnitski.pavel/auth-definitions/roles"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
 )
 
 // UserStatus определяет статус аккаунта пользователя.

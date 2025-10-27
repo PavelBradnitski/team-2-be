@@ -5,7 +5,7 @@ import (
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
-	"gitlab.ihub-2pmgames.by/brodnitski.pavel/auth-definitions/roles"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
 	_ "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/docs"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/config"
