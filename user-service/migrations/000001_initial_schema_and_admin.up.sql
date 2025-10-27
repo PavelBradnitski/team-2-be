@@ -5,8 +5,7 @@ CREATE TYPE user_status AS ENUM ('PendingConfirmation', 'Confirmed');
 -- Создаем таблицу пользователей
 CREATE TABLE IF NOT EXISTS users (
     id            BIGSERIAL PRIMARY KEY,
-    first_name    VARCHAR(100) NOT NULL,
-    last_name     VARCHAR(100) NOT NULL,
+    profile_id    BIGINT NOT NULL, 
     email         VARCHAR(250) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     role          user_role NOT NULL,
@@ -19,10 +18,9 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 
 -- Добавляем первого администратора
-INSERT INTO users (first_name, last_name, email, password_hash, role, status, created_at, updated_at)
+INSERT INTO users (profile_id, email, password_hash, role, status, created_at, updated_at)
 VALUES (
-    'Admin',
-    'User',
+    1,
     'admin@example.com',
     '$2a$10$KtgwjGDg0XAQZ/X2KNP0u.TZjgqLbACcmVl6hXQWZgjwkaPhjOT0K',
     'admin',

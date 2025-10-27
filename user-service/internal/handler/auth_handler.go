@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -11,12 +12,14 @@ import (
 
 // AuthHandler отвечает за обработку запросов аутентификации.
 type AuthHandler struct {
+	log         *slog.Logger
 	authService *service.AuthService
 }
 
 // NewAuthHandler создает новый экземпляр AuthHandler.
-func NewAuthHandler(authService *service.AuthService) *AuthHandler {
+func NewAuthHandler(log *slog.Logger, authService *service.AuthService) *AuthHandler {
 	return &AuthHandler{
+		log:         log,
 		authService: authService,
 	}
 }
@@ -38,6 +41,7 @@ func NewAuthHandler(authService *service.AuthService) *AuthHandler {
 func (h *AuthHandler) SetPassword(c *gin.Context) {
 	var req SetPasswordRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		h.log.Warn("Ошибка парсинга JSON-запроса при установке пароля", slog.Any("error", err))
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректные входные данные"})
 		return
 	}
@@ -54,10 +58,16 @@ func (h *AuthHandler) SetPassword(c *gin.Context) {
 		case errors.Is(err, service.ErrUserAlreadyConfirmed):
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		default:
+			h.log.Error(
+				"Необработанная ошибка из AuthService при установке пароля",
+				slog.Any("error", err),
+			)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера"})
 		}
 		return
 	}
+
+	h.log.Info("Пароль для пользователя был успешно установлен")
 
 	c.JSON(http.StatusOK, gin.H{"message": "Ваш аккаунт успешно подтвержден"})
 }
@@ -78,6 +88,7 @@ func (h *AuthHandler) SetPassword(c *gin.Context) {
 func (h *AuthHandler) Login(c *gin.Context) {
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		h.log.Warn("Ошибка парсинга JSON-запроса при входе в систему", slog.Any("error", err))
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректные входные данные"})
 		return
 	}
@@ -90,10 +101,17 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		case errors.Is(err, service.ErrAccountNotConfirmed):
 			c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 		default:
+			h.log.Error(
+				"Необработанная ошибка из AuthService при входе в систему",
+				slog.String("email", req.Email),
+				slog.Any("error", err),
+			)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера"})
 		}
 		return
 	}
+
+	h.log.Info("Пользователь успешно вошел в систему", slog.String("email", req.Email))
 
 	c.JSON(http.StatusOK, LoginResponse{Token: token})
 }

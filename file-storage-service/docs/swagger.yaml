@@ -1,0 +1,142 @@
+basePath: /api/v1
+definitions:
+  dto.FileDisplayInfo:
+    properties:
+      file_name:
+        type: string
+      file_size:
+        type: integer
+      url:
+        type: string
+    type: object
+  dto.FileUploadResponse:
+    properties:
+      created_at:
+        example: "2025-10-22T15:04:05Z"
+        type: string
+      id:
+        example: a1b2c3d4-e5f6-7890-1234-567890abcdef
+        type: string
+      mime_type:
+        example: application/pdf
+        type: string
+      original_name:
+        example: document.pdf
+        type: string
+      size_bytes:
+        example: 102400
+        type: integer
+    type: object
+  dto.GenericError:
+    properties:
+      error:
+        example: Сообщение об ошибке
+        type: string
+    type: object
+  dto.SuccessMessage:
+    properties:
+      message:
+        example: Действие выполнено успешно
+        type: string
+    type: object
+host: localhost:8081
+info:
+  contact:
+    email: support@example.com
+    name: API Support
+  description: This is a service for uploading, downloading, and managing files.
+  license:
+    name: Apache 2.0
+    url: http://www.apache.org/licenses/LICENSE-2.0.html
+  termsOfService: http://swagger.io/terms/
+  title: File Storage Service API
+  version: "1.0"
+paths:
+  /files:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Uploads a single PDF file to the storage. The file must be less
+        than 20MB.
+      parameters:
+      - description: The PDF file to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: File metadata after successful upload
+          schema:
+            $ref: '#/definitions/dto.FileUploadResponse'
+        "400":
+          description: 'Bad Request: File not provided'
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+      summary: Upload a file
+      tags:
+      - Files
+  /files/{id}:
+    delete:
+      description: Deletes a file from storage and its metadata from the database
+        by its ID.
+      parameters:
+      - description: File ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success message
+          schema:
+            $ref: '#/definitions/dto.SuccessMessage'
+        "400":
+          description: 'Bad Request: Invalid ID format'
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+        "404":
+          description: 'Not Found: File not found or already deleted'
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+      summary: Delete a file
+      tags:
+      - Files
+    get:
+      description: Retrieves a temporary URL and metadata for a specific file by its
+        ID.
+      parameters:
+      - description: File ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Success message
+          schema:
+            $ref: '#/definitions/dto.FileDisplayInfo'
+        "400":
+          description: 'Bad Request: Invalid ID format'
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+        "404":
+          description: 'Not Found: File not found or already deleted'
+          schema:
+            $ref: '#/definitions/dto.GenericError'
+      summary: Get file information
+      tags:
+      - Files
+swagger: "2.0"

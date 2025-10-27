@@ -1,27 +1,22 @@
 package main
 
 import (
-	"errors"
+	"context"
 	"fmt"
-	"log"
-	"os"
+	"log/slog"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
-
-	"github.com/gin-contrib/cors"
-	"github.com/golang-migrate/migrate/v4"
-	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
-	"github.com/joho/godotenv"
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
-	_ "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/docs"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/handler"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/config"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/logger"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/migrations"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/postgres"
+	"go.uber.org/fx"
+	"go.uber.org/fx/fxevent"
 )
 
 // @title User Service API
@@ -29,102 +24,99 @@ import (
 // @description Это API для сервиса пользователей.
 // @contact.name API Support
 // @contact.email support@example.com
-
 // @host localhost:8080
 // @BasePath /api/v1
-
 // @securityDefinitions.apikey ApiKeyAuth
 // @in header
 // @name Authorization
 func main() {
-	if err := godotenv.Load(); err != nil {
-		log.Println("No .env file found")
-	}
-	cfg := config.PostgresConfig{
-		User:     os.Getenv("DB_USER"),
-		Password: os.Getenv("DB_PASSWORD"),
-		Host:     os.Getenv("DB_HOST"),
-		Port:     os.Getenv("DB_PORT"),
-		DBName:   os.Getenv("DB_NAME"),
-	}
+	app := fx.New(
+		// Базовые компоненты: конфиг и логгер
+		fx.Provide(config.Load),
+		fx.Provide(func(cfg *config.Config) *slog.Logger {
+			return logger.New(cfg.App.Env)
+		}),
+		fx.Provide(func(cfg *config.Config) config.PostgresConfig {
+			return cfg.DB
+		}),
+		fx.Provide(func(cfg *config.Config) config.SMTPConfig {
+			return cfg.SMTP
+		}),
+		fx.Provide(
+			fx.Annotate(
+				func(cfg *config.Config) string {
+					return cfg.App.FrontendURL
+				},
+				fx.ResultTags(`name:"frontendURL"`), // Имя совпадает с тегом в NotificationServiceParams
+			),
+		),
+		fx.Provide(
+			fx.Annotate(
+				func(cfg *config.Config) string {
+					return cfg.App.JWTSecret
+				},
+				fx.ResultTags(`name:"jwtSecret"`), // Имя совпадает с тегом в AuthServiceParams
+			),
+		),
+		// Подключение к БД
+		fx.Provide(postgres.NewPostgresDB),
 
-	smtpCfg := config.SMTPConfig{
-		Host:   os.Getenv("SMTP_HOST"),
-		Port:   os.Getenv("SMTP_PORT"),
-		Sender: os.Getenv("SMTP_SENDER"),
-	}
+		// Репозиторий
+		fx.Provide(func(log *slog.Logger, db *pgxpool.Pool) repository.UserRepository {
+			return repository.NewPostgresUserRepository(log, db)
+		}),
 
-	appCfg := config.AppConfig{
-		JWTSecret:   os.Getenv("JWT_SECRET"),
-		FrontendURL: os.Getenv("FRONTEND_URL"),
-	}
-	dbPool, err := postgres.NewPostgresDB(cfg)
-	if err != nil {
-		log.Fatalf("Не удалось подключиться к базе данных: %v", err)
-	}
-	defer dbPool.Close()
-	dbUrl := "pgx5://" + os.Getenv("DB_USER") + ":" + os.Getenv("DB_PASSWORD") + "@" + os.Getenv("DB_HOST") + ":" + os.Getenv("DB_PORT") + "/" + os.Getenv("DB_NAME") + "?sslmode=disable&x-migrations-table=user_schema_migrations"
-	m, err := migrate.New(
-		"file://migrations",
-		dbUrl,
+		// Сервисы
+		fx.Provide(service.NewAuthService),
+		fx.Provide(service.NewNotificationService),
+		fx.Provide(service.NewUserService),
+
+		// Хендлеры
+		fx.Provide(handler.NewUserHandler),
+		fx.Provide(handler.NewAuthHandler),
+
+		// Роутер
+		fx.Provide(handler.SetupRouter),
+
+		// --- ЛОГИРОВАНИЕ САМОГО FX ---
+		fx.WithLogger(func(log *slog.Logger) fxevent.Logger {
+			return &fxevent.SlogLogger{Logger: log}
+		}),
+
+		// --- ДЕЙСТВИЯ (Invokes) ---
+		fx.Invoke(invokeMigrations),
+		fx.Invoke(runServer),
 	)
-	if err != nil {
-		log.Fatalf("не удалось создать экземпляр миграции: %v", err)
+
+	app.Run()
+}
+
+func invokeMigrations(log *slog.Logger, cfg *config.Config) {
+	if err := migrations.Apply(log, cfg.DB); err != nil {
+		log.Error("Ошибка применения миграций", slog.Any("error", err))
+		panic(err)
+	}
+}
+
+func runServer(lc fx.Lifecycle, router *gin.Engine, log *slog.Logger, cfg *config.Config) {
+	srv := &http.Server{
+		Addr:    fmt.Sprintf(":%s", cfg.ServerPort),
+		Handler: router,
 	}
 
-	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
-		log.Fatalf("не удалось применить миграции: %v", err)
-	} else if errors.Is(err, migrate.ErrNoChange) {
-		log.Println("Изменений в базе данных нет, миграции актуальны.")
-	} else {
-		log.Println("Миграции успешно применены.")
-	}
-
-	userRepo := repository.NewPostgresUserRepository(dbPool)
-	authService := service.NewAuthService(userRepo, appCfg.JWTSecret)
-	notificationService := service.NewNotificationService(smtpCfg, appCfg.FrontendURL)
-	userService := service.NewUserService(userRepo, authService, notificationService)
-	userHandler := handler.NewUserHandler(userService)
-	authHandler := handler.NewAuthHandler(authService)
-
-	router := gin.Default()
-	// Настройка CORS
-	config := cors.DefaultConfig()
-	config.AllowOrigins = []string{os.Getenv("FRONTEND_URL")}
-	config.AllowMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
-	config.AllowHeaders = []string{"Origin", "Content-Type", "Accept", "Authorization"}
-	config.AllowCredentials = true
-	router.Use(cors.New(config))
-
-	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-	api := router.Group("/api/v1")
-	{
-		authAPI := api.Group("/auth")
-		{
-			authAPI.POST("/set-password", authHandler.SetPassword)
-			authAPI.POST("/login", authHandler.Login)
-		}
-
-		usersAPI := api.Group("/users")
-		usersAPI.Use(handler.AuthMiddleware(authService))
-		{
-			// GET /users - доступен всем авторизованным пользователям
-			usersAPI.GET("", userHandler.ListUsers)
-
-			// POST /users - доступен ТОЛЬКО Администраторам
-			usersAPI.POST("", handler.RoleAuthMiddleware(models.RoleAdmin), userHandler.CreateUser)
-
-			// PUT /users/:id/role - доступен ТОЛЬКО Администраторам
-			usersAPI.PUT("/:id/role", handler.RoleAuthMiddleware(models.RoleAdmin), userHandler.UpdateUserRole)
-		}
-	}
-
-	serverPort := os.Getenv("SERVER_PORT")
-	if serverPort == "" {
-		serverPort = "8080"
-	}
-	log.Printf("Сервер запускается на порту :%s", serverPort)
-	if err := router.Run(fmt.Sprintf(":%s", serverPort)); err != nil {
-		log.Fatalf("Не удалось запустить сервер: %v", err)
-	}
+	lc.Append(fx.Hook{
+		OnStart: func(ctx context.Context) error {
+			log.Info("Сервер запускается", slog.String("port", cfg.ServerPort))
+			go func() {
+				if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+					log.Error("Не удалось запустить сервер", slog.String("error", err.Error()))
+				}
+			}()
+			return nil
+		},
+		OnStop: func(ctx context.Context) error {
+			log.Info("Сервер останавливается")
+			return srv.Shutdown(ctx)
+		},
+	})
 }

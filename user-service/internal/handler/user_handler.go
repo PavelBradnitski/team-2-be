@@ -2,24 +2,25 @@ package handler
 
 import (
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
 )
 
 // UserHandler инкапсулирует логику обработки HTTP-запросов для пользователей.
 type UserHandler struct {
+	log         *slog.Logger
 	userService *service.UserService
 }
 
 // NewUserHandler создает новый экземпляр UserHandler.
-func NewUserHandler(userService *service.UserService) *UserHandler {
+func NewUserHandler(log *slog.Logger, userService *service.UserService) *UserHandler {
 	return &UserHandler{
+		log:         log,
 		userService: userService,
 	}
 }
@@ -43,6 +44,10 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 	var req CreateUserRequest
 
 	if err := c.ShouldBindJSON(&req); err != nil {
+		h.log.Warn(
+			"Ошибка парсинга JSON-запроса",
+			slog.String("error", err.Error()),
+		)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректные входные данные", "details": err.Error()})
 		return
 	}
@@ -51,7 +56,7 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 		FirstName: req.FirstName,
 		LastName:  req.LastName,
 		Email:     req.Email,
-		Role:      models.UserRole(req.Role),
+		Role:      req.Role,
 	}
 
 	user, err := h.userService.CreateUser(c.Request.Context(), args)
@@ -60,25 +65,34 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 			return
 		}
-		if errors.Is(err, service.ErrRequiredField) || errors.Is(err, service.ErrRoleNotSupported) {
+		if errors.Is(err, service.ErrRequiredField) ||
+			errors.Is(err, service.ErrRoleNotSupported) ||
+			errors.Is(err, service.ErrFieldTooLong) ||
+			errors.Is(err, service.ErrInvalidCharsInField) ||
+			errors.Is(err, service.ErrInvalidEmailFormat) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
 
-		log.Printf("Error %v\n", err)
+		h.log.Error(
+			"Необработанная ошибка из UserService при создании пользователя",
+			slog.Any("error", err),
+		)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера"})
 		return
 	}
-
 	response := UserResponse{
 		ID:        user.ID,
-		FirstName: user.FirstName,
-		LastName:  user.LastName,
+		ProfileId: user.ProfileId,
+		// FirstName: user.FirstName,
+		// LastName:  user.LastName,
 		Email:     user.Email,
 		Role:      string(user.Role),
 		Status:    string(user.Status),
 		CreatedAt: user.CreatedAt,
 	}
+
+	h.log.Info("Пользователь успешно создан", slog.Int64("user_id", user.ID))
 
 	c.JSON(http.StatusCreated, response)
 }
@@ -110,6 +124,11 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 
 	limit, err := strconv.Atoi(limitStr)
 	if err != nil || limit < 0 {
+		h.log.Warn(
+			"Некорректный параметр limit в query",
+			slog.String("limit_value", limitStr),
+			slog.Any("error", err),
+		)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректный параметр limit"})
 		return
 	}
@@ -117,6 +136,11 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 
 	offset, err := strconv.Atoi(offsetStr)
 	if err != nil || offset < 0 {
+		h.log.Warn(
+			"Некорректный параметр offset в query",
+			slog.String("offset_value", offsetStr),
+			slog.Any("error", err),
+		)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректный параметр offset"})
 		return
 	}
@@ -124,7 +148,11 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 
 	users, err := h.userService.ListUsers(c.Request.Context(), filter)
 	if err != nil {
-		log.Printf("Error %v\n", err)
+		h.log.Error(
+			"Необработанная ошибка из UserService при получении списка пользователей",
+			slog.Any("filter", filter),
+			slog.Any("error", err),
+		)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера"})
 		return
 	}
@@ -133,8 +161,9 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 	for _, user := range users {
 		responses = append(responses, UserResponse{
 			ID:        user.ID,
-			FirstName: user.FirstName,
-			LastName:  user.LastName,
+			ProfileId: user.ProfileId,
+			// FirstName: user.FirstName,
+			// LastName:  user.LastName,
 			Email:     user.Email,
 			Role:      string(user.Role),
 			Status:    string(user.Status),
@@ -169,17 +198,27 @@ func (h *UserHandler) UpdateUserRole(c *gin.Context) {
 	idStr := c.Param("id")
 	userID, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
+		h.log.Warn(
+			"Некорректный ID пользователя в URL",
+			slog.String("user_id_value", idStr),
+			slog.Any("error", err),
+		)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректный ID пользователя"})
 		return
 	}
 
 	var req UpdateUserRoleRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		h.log.Warn(
+			"Ошибка парсинга JSON-запроса при обновлении роли",
+			slog.Int64("user_id", userID),
+			slog.Any("error", err),
+		)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректные входные данные", "details": err.Error()})
 		return
 	}
 
-	user, err := h.userService.UpdateUserRole(c.Request.Context(), userID, models.UserRole(req.Role))
+	user, err := h.userService.UpdateUserRole(c.Request.Context(), userID, req.Role)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Пользователь не найден"})
@@ -189,18 +228,32 @@ func (h *UserHandler) UpdateUserRole(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
+		h.log.Error(
+			"Необработанная ошибка из UserService при обновлении роли",
+			slog.Int64("user_id", userID),
+			slog.String("new_role", req.Role),
+			slog.Any("error", err),
+		)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера"})
 		return
 	}
 
 	response := UserResponse{
 		ID:        user.ID,
-		FirstName: user.FirstName,
-		LastName:  user.LastName,
+		ProfileId: user.ProfileId,
+		// FirstName: user.FirstName,
+		// LastName:  user.LastName,
 		Email:     user.Email,
 		Role:      string(user.Role),
 		Status:    string(user.Status),
 		CreatedAt: user.CreatedAt,
 	}
+
+	h.log.Info(
+		"Роль пользователя успешно обновлена",
+		slog.Int64("user_id", user.ID),
+		slog.String("new_role", string(user.Role)),
+	)
+
 	c.JSON(http.StatusOK, response)
 }

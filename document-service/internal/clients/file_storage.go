@@ -17,10 +17,17 @@ type FileStorageResponse struct {
 	FileID string `json:"id"`
 }
 
+type FileInfo struct {
+	FileName string `json:"file_name"`
+	FileSize int64  `json:"file_size"`
+	FileURL  string `json:"url"`
+}
+
 // FileStorageClient определяет интерфейс для взаимодействия с сервисом хранения файлов.
 type FileStorageClient interface {
 	UploadFile(ctx context.Context, filename string, file io.Reader) (string, error)
 	DeleteFile(ctx context.Context, fileID string) error
+	GetFileInfo(ctx context.Context, fileID string) (*FileInfo, error)
 }
 
 // httpFileStorageClient - реализация клиента.
@@ -101,4 +108,22 @@ func (c *httpFileStorageClient) DeleteFile(ctx context.Context, fileID string) e
 	}
 
 	return nil
+}
+
+func (c *httpFileStorageClient) GetFileInfo(ctx context.Context, fileID string) (*FileInfo, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/v1/files/"+fileID, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create file info request: %w", err)
+	}
+
+	resp, err := c.client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get file info: %w", err)
+	}
+	defer resp.Body.Close()
+	var info FileInfo
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+		return nil, fmt.Errorf("failed to decode file storage response: %w", err)
+	}
+	return &info, nil
 }

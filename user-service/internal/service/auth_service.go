@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
+	"go.uber.org/fx"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -28,17 +30,27 @@ type AuthClaims struct {
 	jwt.RegisteredClaims
 }
 
+type AuthServiceParams struct {
+	fx.In // Обязательно для Fx
+
+	Log       *slog.Logger
+	Repo      repository.UserRepository
+	JWTSecret string `name:"jwtSecret"` // Указываем имя для строки
+}
+
 // AuthService инкапсулирует логику аутентификации.
 type AuthService struct {
+	log       *slog.Logger
 	repo      repository.UserRepository
 	jwtSecret string
 }
 
 // NewAuthService создает новый экземпляр AuthService.
-func NewAuthService(repo repository.UserRepository, jwtSecret string) *AuthService {
+func NewAuthService(params AuthServiceParams) *AuthService {
 	return &AuthService{
-		repo:      repo,
-		jwtSecret: jwtSecret,
+		log:       params.Log,
+		repo:      params.Repo,
+		jwtSecret: params.JWTSecret,
 	}
 }
 
@@ -58,6 +70,11 @@ func (s *AuthService) GenerateSetPasswordToken(userID int64) (string, error) {
 
 	signedString, err := token.SignedString([]byte(s.jwtSecret))
 	if err != nil {
+		s.log.Error(
+			"Не удалось подписать токен установки пароля",
+			slog.Int64("user_id", userID),
+			slog.Any("error", err),
+		)
 		return "", fmt.Errorf("не удалось подписать токен: %w", err)
 	}
 
@@ -67,7 +84,11 @@ func (s *AuthService) GenerateSetPasswordToken(userID int64) (string, error) {
 // HashPassword хеширует пароль с использованием bcrypt.
 func (s *AuthService) HashPassword(password string) (string, error) {
 	bytes, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	return string(bytes), err
+	if err != nil {
+		s.log.Error("Ошибка хеширования пароля", slog.Any("error", err))
+		return "", err
+	}
+	return string(bytes), nil
 }
 
 // validatePassword проверяет пароль на соответствие требованиям (REG-2.1.3).
@@ -107,6 +128,7 @@ func (s *AuthService) ValidateSetPasswordToken(tokenString string) (int64, error
 func (s *AuthService) SetPassword(ctx context.Context, token, password string) error {
 	userID, err := s.ValidateSetPasswordToken(token)
 	if err != nil {
+		s.log.Warn("Попытка установки пароля с невалидным токеном", slog.Any("error", err))
 		return err
 	}
 
@@ -116,7 +138,11 @@ func (s *AuthService) SetPassword(ctx context.Context, token, password string) e
 
 	user, err := s.repo.FindByID(ctx, userID)
 	if err != nil {
-		return repository.ErrNotFound
+		if errors.Is(err, repository.ErrNotFound) {
+			return err
+		}
+		s.log.Error("Ошибка поиска пользователя по ID при установке пароля", slog.Int64("user_id", userID), slog.Any("error", err))
+		return err
 	}
 
 	if user.Status == models.StatusConfirmed {
@@ -125,6 +151,7 @@ func (s *AuthService) SetPassword(ctx context.Context, token, password string) e
 
 	passwordHash, err := s.HashPassword(password)
 	if err != nil {
+		s.log.Error("Не удалось хешировать пароль для пользователя", slog.Int64("user_id", userID), slog.Any("error", err))
 		return fmt.Errorf("не удалось хешировать пароль: %w", err)
 	}
 
@@ -132,12 +159,18 @@ func (s *AuthService) SetPassword(ctx context.Context, token, password string) e
 	user.Status = models.StatusConfirmed
 	user.UpdatedAt = time.Now()
 
-	return s.repo.Update(ctx, user)
+	if err := s.repo.Update(ctx, user); err != nil {
+		s.log.Error("Не удалось обновить пользователя после установки пароля", slog.Int64("user_id", userID), slog.Any("error", err))
+		return err
+	}
+
+	s.log.Info("Пароль для пользователя успешно установлен и аккаунт подтвержден", slog.Int64("user_id", userID))
+	return nil
 }
 
 // GenerateAccessToken создает JWT для аутентифицированной сессии пользователя.
 // Срок жизни - 72 часа.
-func (s *AuthService) GenerateAccessToken(userID int64, userRole models.UserRole) (string, error) {
+func (s *AuthService) GenerateAccessToken(userID int64, userRole string) (string, error) {
 	claims := AuthClaims{
 		UserID: userID,
 		RegisteredClaims: jwt.RegisteredClaims{
@@ -165,19 +198,24 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (string
 		if errors.Is(err, repository.ErrNotFound) {
 			return "", ErrInvalidCredentials
 		}
+		s.log.Error("Ошибка поиска пользователя по email при входе", slog.String("email", email), slog.Any("error", err))
 		return "", err
 	}
 
 	if user.Status != models.StatusConfirmed {
+		s.log.Warn("Попытка входа в неподтвержденный аккаунт", slog.String("email", email), slog.Int64("user_id", user.ID))
 		return "", ErrAccountNotConfirmed
 	}
 
 	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password))
 	if err != nil {
+		s.log.Info("Неудачная попытка входа в систему", slog.String("email", email), slog.Int64("user_id", user.ID))
 		return "", ErrInvalidCredentials
 	}
 
-	return s.GenerateAccessToken(user.ID, user.Role)
+	s.log.Info("Пользователь успешно аутентифицирован", slog.Int64("user_id", user.ID), slog.String("email", email))
+
+	return s.GenerateAccessToken(user.ID, string(user.Role))
 }
 
 // ValidateAccessToken проверяет access токен и возвращает claims из него.
