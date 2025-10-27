@@ -17,7 +17,9 @@ variables:
 test:user-service:
   stage: test
   image: golang:1.24-alpine
-  tags: [shared, docker]
+  tags:
+    - shared
+    - docker
   script:
     - echo "--- Testing user-service ---"
     - cd user-service
@@ -28,7 +30,9 @@ test:user-service:
 test:file-storage-service:
   stage: test
   image: golang:1.24-alpine
-  tags: [shared, docker]
+  tags:
+    - shared
+    - docker
   script:
     - echo "--- Testing file-storage-service ---"
     - cd file-storage-service
@@ -39,7 +43,9 @@ test:file-storage-service:
 test:document-service:
   stage: test
   image: golang:1.24-alpine
-  tags: [shared, docker]
+  tags:
+    - shared
+    - docker
   script:
     - echo "--- Testing document-service ---"
     - cd document-service
@@ -57,7 +63,9 @@ build-and-push:user-service:
   services:
     - name: docker:dind
       command: ["--tls=false"]
-  tags: [shared, docker]
+  tags:
+    - shared
+    - docker
   script:
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - docker build -t "$CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/user-service:latest" -f user-service/Dockerfile .
@@ -70,7 +78,9 @@ build-and-push:file-storage-service:
   services:
     - name: docker:dind
       command: ["--tls=false"]
-  tags: [shared, docker]
+  tags:
+    - shared
+    - docker
   script:
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - docker build -t "$CI_REGISTRY_IMAGE/file-storage-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/file-storage-service:latest" -f file-storage-service/Dockerfile .
@@ -83,7 +93,9 @@ build-and-push:document-service:
   services:
     - name: docker:dind
       command: ["--tls=false"]
-  tags: [shared, docker]
+  tags:
+    - shared
+    - docker
   script:
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - docker build -t "$CI_REGISTRY_IMAGE/document-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/document-service:latest" -f document-service/Dockerfile .
