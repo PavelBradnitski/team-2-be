@@ -12,7 +12,7 @@ import (
 )
 
 func Apply(log *slog.Logger, dbConfig config.PostgresConfig) error {
-	dbUrl := fmt.Sprintf("pgx5://%s:%s@%s:%s/%s?sslmode=disable&x-migrations-table=document_schema_migrations",
+	dbUrl := fmt.Sprintf("pgx5://%s:%s@%s:%s/%s?sslmode=disable&x-migrations-table=file_storage_schema_migrations",
 		dbConfig.User, dbConfig.Password, dbConfig.Host, dbConfig.Port, dbConfig.DBName)
 
 	m, err := migrate.New("file://migrations", dbUrl)
