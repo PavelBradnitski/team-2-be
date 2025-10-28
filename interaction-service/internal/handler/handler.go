@@ -2,7 +2,7 @@ package handler
 
 import (
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -26,12 +26,14 @@ type CreateCommentResponse struct {
 type Handler struct {
 	service   service.InteractionService
 	jwtSecret string
+	log       *slog.Logger
 }
 
-func NewHandler(service service.InteractionService, jwtSecret string) *Handler {
+func NewHandler(service service.InteractionService, jwtSecret string, log *slog.Logger) *Handler {
 	return &Handler{
 		service:   service,
 		jwtSecret: jwtSecret,
+		log:       log,
 	}
 }
 
@@ -101,11 +103,17 @@ func (h *Handler) likeDocument(c *gin.Context) {
 
 	created, err := h.service.LikeDocument(c.Request.Context(), docID, userID)
 	if err != nil {
+		h.log.Error("failed to process like",
+			slog.Any("error", err),
+			slog.Int64("user_id", userID),
+			slog.Int64("document_id", docID),
+		)
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to process like"})
 		return
 	}
 
 	if created {
+		h.log.Info("like created", slog.Int64("user_id", userID), slog.Int64("document_id", docID))
 		c.Status(http.StatusCreated)
 	} else {
 		c.JSON(http.StatusConflict, ErrorResponse{Error: "like already exists"})
@@ -143,11 +151,17 @@ func (h *Handler) unlikeDocument(c *gin.Context) {
 		case errors.Is(err, repository.ErrNotFound):
 			c.JSON(http.StatusNotFound, ErrorResponse{Error: "like not found"})
 		default:
-			log.Printf("ERROR: failed to unlike document: %v", err)
+			h.log.Error("failed to unlike document",
+				slog.Any("error", err),
+				slog.Int64("user_id", userID),
+				slog.Int64("document_id", docID),
+			)
 			c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to unlike document"})
 		}
 		return
 	}
+
+	h.log.Info("like removed", slog.Int64("user_id", userID), slog.Int64("document_id", docID))
 
 	c.Status(http.StatusOK)
 }
@@ -173,13 +187,13 @@ func (h *Handler) createComment(c *gin.Context) {
 	}
 	docID, err := strconv.ParseInt(c.Param("document_id"), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document ID"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid document ID"})
 		return
 	}
 
 	var req models.CreateCommentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: err.Error()})
 		return
 	}
 
@@ -191,9 +205,20 @@ func (h *Handler) createComment(c *gin.Context) {
 
 	commentID, err := h.service.CreateComment(c.Request.Context(), comment)
 	if err != nil {
+		h.log.Error("failed to create comment",
+			slog.Any("error", err),
+			slog.Int64("user_id", userID),
+			slog.Int64("document_id", docID),
+		)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create comment"})
 		return
 	}
+
+	h.log.Info("comment created",
+		slog.Int64("comment_id", commentID),
+		slog.Int64("user_id", userID),
+		slog.Int64("document_id", docID),
+	)
 
 	c.JSON(http.StatusCreated, gin.H{"comment_id": commentID})
 }
@@ -232,11 +257,17 @@ func (h *Handler) deleteComment(c *gin.Context) {
 		case errors.Is(err, repository.ErrForbidden):
 			c.JSON(http.StatusForbidden, ErrorResponse{Error: "you can only delete your own comments"})
 		default:
-			log.Printf("ERROR: failed to delete comment: %v", err)
+			h.log.Error("failed to delete comment",
+				slog.Any("error", err),
+				slog.Int64("user_id", userID),
+				slog.Int64("comment_id", commentID),
+			)
 			c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to delete comment"})
 		}
 		return
 	}
+
+	h.log.Info("comment deleted", slog.Int64("user_id", userID), slog.Int64("comment_id", commentID))
 
 	c.Status(http.StatusNoContent)
 }
@@ -261,14 +292,21 @@ func (h *Handler) markAsRead(c *gin.Context) {
 	}
 	docID, err := strconv.ParseInt(c.Param("document_id"), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document ID"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid document ID"})
 		return
 	}
 
 	if err := h.service.MarkAsRead(c.Request.Context(), docID, userID); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to mark as read"})
+		h.log.Error("failed to mark as read",
+			slog.Any("error", err),
+			slog.Int64("user_id", userID),
+			slog.Int64("document_id", docID),
+		)
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to mark as read"})
 		return
 	}
+
+	h.log.Info("document marked as read", slog.Int64("user_id", userID), slog.Int64("document_id", docID))
 
 	c.Status(http.StatusOK)
 }
@@ -286,7 +324,7 @@ func (h *Handler) markAsRead(c *gin.Context) {
 func (h *Handler) getInteractionCounts(c *gin.Context) {
 	docIDsStr := c.Query("doc_ids")
 	if docIDsStr == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "query parameter 'doc_ids' is required"})
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "query parameter 'doc_ids' is required"})
 		return
 	}
 
@@ -296,7 +334,7 @@ func (h *Handler) getInteractionCounts(c *gin.Context) {
 	for _, idStr := range idStrs {
 		id, err := strconv.ParseInt(idStr, 10, 64)
 		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid document ID in 'doc_ids' list"})
+			c.JSON(http.StatusBadRequest, ErrorResponse{Error: "invalid document ID in 'doc_ids' list"})
 			return
 		}
 		docIDs = append(docIDs, id)
@@ -304,8 +342,11 @@ func (h *Handler) getInteractionCounts(c *gin.Context) {
 
 	counts, err := h.service.GetCountsForDocuments(c.Request.Context(), docIDs)
 	if err != nil {
-		log.Printf("ERROR: failed to get interaction counts: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to get interaction counts"})
+		h.log.Error("failed to get interaction counts",
+			slog.Any("error", err),
+			slog.Any("document_ids", docIDs),
+		)
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to get interaction counts"})
 		return
 	}
 
@@ -354,7 +395,7 @@ func (h *Handler) getInteractionData(c *gin.Context) {
 
 	data, err := h.service.GetInteractionDataForDocuments(c.Request.Context(), docIDs, currentUserID)
 	if err != nil {
-		log.Printf("ERROR: failed to get interaction data: %v", err)
+		h.log.Error("failed to get interaction data", slog.Any("error", err))
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to get interaction data"})
 		return
 	}
@@ -406,7 +447,7 @@ func (h *Handler) listComments(c *gin.Context) {
 
 	comments, err := h.service.ListComments(c.Request.Context(), docID, limit, offset)
 	if err != nil {
-		log.Printf("ERROR: failed to list comments: %v", err)
+		h.log.Error("failed to list comments", slog.Any("error", err))
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to list comments"})
 		return
 	}
@@ -452,7 +493,10 @@ func (h *Handler) listReadByUsers(c *gin.Context) {
 
 	statuses, err := h.service.ListReadByUsers(c.Request.Context(), docID, limit, offset)
 	if err != nil {
-		log.Printf("ERROR: failed to list read statuses: %v", err)
+		h.log.Error("failed to list read statuses",
+			slog.Any("error", err),
+			slog.Int64("document_id", docID),
+		)
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to list read statuses"})
 		return
 	}

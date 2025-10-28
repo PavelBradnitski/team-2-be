@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -18,34 +18,38 @@ var ErrNotFound = errors.New("requested item not found")
 var ErrForbidden = errors.New("user does not have permission for this action")
 
 type postgresRepository struct {
-	db *pgxpool.Pool
+	db  *pgxpool.Pool
+	log *slog.Logger
 }
 
 // NewPostgresRepository создает новый экземпляр репозитория PostgreSQL.
-func NewPostgresRepository(db *pgxpool.Pool) InteractionRepository {
-	return &postgresRepository{db: db}
+func NewPostgresRepository(db *pgxpool.Pool, log *slog.Logger) InteractionRepository {
+	return &postgresRepository{db: db, log: log}
 }
 
 func (r *postgresRepository) AddLike(ctx context.Context, documentID, userID int64) (bool, error) {
+	const op = "repository.AddLike"
 	query := "INSERT INTO likes (document_id, user_id) VALUES ($1, $2) ON CONFLICT (document_id, user_id) DO NOTHING"
 
 	cmdTag, err := r.db.Exec(ctx, query, documentID, userID)
 	if err != nil {
-		return false, err
+		r.log.Error("failed to execute add like query", slog.String("op", op), slog.Any("error", err))
+		return false, fmt.Errorf("%s: %w", op, err)
 	}
 
 	return cmdTag.RowsAffected() > 0, nil
 }
 
 func (r *postgresRepository) RemoveLike(ctx context.Context, documentID, userID int64) error {
+	const op = "repository.RemoveLike"
 	query := "DELETE FROM likes WHERE document_id = $1 AND user_id = $2"
 
 	cmdTag, err := r.db.Exec(ctx, query, documentID, userID)
 	if err != nil {
-		return fmt.Errorf("ошибка при удалении лайка: %w", err)
+		r.log.Error("failed to execute remove like query", slog.String("op", op), slog.Any("error", err))
+		return fmt.Errorf("%s: %w", op, err)
 	}
 
-	// Если ни одна строка не была затронута, значит, такого лайка не существовало.
 	if cmdTag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
@@ -54,14 +58,20 @@ func (r *postgresRepository) RemoveLike(ctx context.Context, documentID, userID 
 }
 
 func (r *postgresRepository) AddComment(ctx context.Context, comment models.Comment) (int64, error) {
+	const op = "repository.AddComment"
 	query := "INSERT INTO comments (document_id, user_id, text) VALUES ($1, $2, $3) RETURNING id"
 	var id int64
 	err := r.db.QueryRow(ctx, query, comment.DocumentID, comment.UserID, comment.Text).Scan(&id)
-	return id, err
+	if err != nil {
+		r.log.Error("failed to add comment", slog.String("op", op), slog.Any("error", err))
+		return 0, fmt.Errorf("%s: %w", op, err)
+	}
+	return id, nil
 }
 
 // DeleteComment удаляет комментарий, предварительно проверяя его существование и владельца.
 func (r *postgresRepository) DeleteComment(ctx context.Context, commentID, requestingUserID int64) error {
+	const op = "repository.DeleteComment"
 	var authorID int64
 	queryGetAuthor := "SELECT user_id FROM comments WHERE id = $1"
 
@@ -70,20 +80,25 @@ func (r *postgresRepository) DeleteComment(ctx context.Context, commentID, reque
 		if err == pgx.ErrNoRows {
 			return ErrNotFound
 		}
-		return fmt.Errorf("ошибка при поиске комментария: %w", err)
+		r.log.Error("failed to scan comment author", slog.String("op", op), slog.Any("error", err), slog.Int64("comment_id", commentID))
+		return fmt.Errorf("%s: %w", op, err)
 	}
 
-	// Сравниваем автора комментария с ID пользователя, который пытается его удалить.
 	if authorID != requestingUserID {
-		log.Printf("Author %v\n", authorID)
-		log.Printf("requestUserID %v\n", requestingUserID)
+		r.log.Warn("forbidden attempt to delete a comment",
+			slog.String("op", op),
+			slog.Int64("requesting_user_id", requestingUserID),
+			slog.Int64("actual_author_id", authorID),
+			slog.Int64("comment_id", commentID),
+		)
 		return ErrForbidden
 	}
 
 	queryDelete := "DELETE FROM comments WHERE id = $1"
 	_, err = r.db.Exec(ctx, queryDelete, commentID)
 	if err != nil {
-		return fmt.Errorf("ошибка при удалении комментария: %w", err)
+		r.log.Error("failed to execute delete comment query", slog.String("op", op), slog.Any("error", err), slog.Int64("comment_id", commentID))
+		return fmt.Errorf("%s: %w", op, err)
 	}
 
 	return nil
@@ -91,21 +106,24 @@ func (r *postgresRepository) DeleteComment(ctx context.Context, commentID, reque
 
 // todo: добавить проверку на повторное добавление
 func (r *postgresRepository) AddReadStatus(ctx context.Context, documentID, userID int64) error {
+	const op = "repository.AddReadStatus"
 	query := "INSERT INTO read_statuses (document_id, user_id) VALUES ($1, $2) ON CONFLICT (document_id, user_id) DO NOTHING"
 	_, err := r.db.Exec(ctx, query, documentID, userID)
-	return err
+	if err != nil {
+		r.log.Error("failed to add read status", slog.String("op", op), slog.Any("error", err))
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
 }
 
 func (r *postgresRepository) GetCommentsByDocumentID(ctx context.Context, documentID int64, limit, offset int) ([]models.Comment, error) {
-	query := `
-        SELECT id, document_id, user_id, text, created_at FROM comments
-        WHERE document_id = $1
-        ORDER BY created_at DESC
-        LIMIT $2 OFFSET $3`
+	const op = "repository.GetCommentsByDocumentID"
+	query := `SELECT id, document_id, user_id, text, created_at FROM comments WHERE document_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`
 
 	rows, err := r.db.Query(ctx, query, documentID, limit, offset)
 	if err != nil {
-		return nil, fmt.Errorf("ошибка при запросе комментариев: %w", err)
+		r.log.Error("failed to query comments", slog.String("op", op), slog.Any("error", err))
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	defer rows.Close()
 
@@ -113,7 +131,8 @@ func (r *postgresRepository) GetCommentsByDocumentID(ctx context.Context, docume
 	for rows.Next() {
 		var c models.Comment
 		if err := rows.Scan(&c.ID, &c.DocumentID, &c.UserID, &c.Text, &c.CreatedAt); err != nil {
-			return nil, fmt.Errorf("ошибка при сканировании комментария: %w", err)
+			r.log.Error("failed to scan comment", slog.String("op", op), slog.Any("error", err))
+			return nil, fmt.Errorf("%s: %w", op, err)
 		}
 		comments = append(comments, c)
 	}
@@ -122,15 +141,13 @@ func (r *postgresRepository) GetCommentsByDocumentID(ctx context.Context, docume
 }
 
 func (r *postgresRepository) GetReadByUsers(ctx context.Context, documentID int64, limit, offset int) ([]models.ReadStatus, error) {
-	query := `
-        SELECT id, document_id, user_id, created_at FROM read_statuses
-        WHERE document_id = $1
-        ORDER BY created_at DESC
-        LIMIT $2 OFFSET $3`
+	const op = "repository.GetReadByUsers"
+	query := `SELECT id, document_id, user_id, created_at FROM read_statuses WHERE document_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`
 
 	rows, err := r.db.Query(ctx, query, documentID, limit, offset)
 	if err != nil {
-		return nil, fmt.Errorf("ошибка при запросе статусов ознакомления: %w", err)
+		r.log.Error("failed to query read statuses", slog.String("op", op), slog.Any("error", err))
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	defer rows.Close()
 
@@ -138,7 +155,8 @@ func (r *postgresRepository) GetReadByUsers(ctx context.Context, documentID int6
 	for rows.Next() {
 		var s models.ReadStatus
 		if err := rows.Scan(&s.ID, &s.DocumentID, &s.UserID, &s.CreatedAt); err != nil {
-			return nil, fmt.Errorf("ошибка при сканировании статуса ознакомления: %w", err)
+			r.log.Error("failed to scan read status", slog.String("op", op), slog.Any("error", err))
+			return nil, fmt.Errorf("%s: %w", op, err)
 		}
 		statuses = append(statuses, s)
 	}
@@ -149,6 +167,7 @@ func (r *postgresRepository) GetReadByUsers(ctx context.Context, documentID int6
 // GetInteractionCounts выполняет агрегированный запрос для получения количества
 // лайков, комментариев и ознакомлений для списка ID документов.
 func (r *postgresRepository) GetInteractionCounts(ctx context.Context, documentIDs []int64) (map[int64]models.InteractionCounts, error) {
+	const op = "repository.GetInteractionCounts"
 	query := `
         SELECT
             d.id AS document_id,
@@ -170,7 +189,8 @@ func (r *postgresRepository) GetInteractionCounts(ctx context.Context, documentI
 
 	rows, err := r.db.Query(ctx, query, documentIDs)
 	if err != nil {
-		return nil, fmt.Errorf("ошибка при выполнении запроса к БД: %w", err)
+		r.log.Error("failed to query interaction counts", slog.String("op", op), slog.Any("error", err))
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	defer rows.Close()
 
@@ -178,7 +198,8 @@ func (r *postgresRepository) GetInteractionCounts(ctx context.Context, documentI
 	for rows.Next() {
 		var counts models.InteractionCounts
 		if err := rows.Scan(&counts.DocumentID, &counts.LikesCount, &counts.CommentsCount, &counts.ReadStatusCount); err != nil {
-			return nil, fmt.Errorf("ошибка при сканировании результата: %w", err)
+			r.log.Error("failed to scan interaction counts", slog.String("op", op), slog.Any("error", err))
+			return nil, fmt.Errorf("%s: %w", op, err)
 		}
 		countsMap[counts.DocumentID] = counts
 	}
@@ -187,6 +208,7 @@ func (r *postgresRepository) GetInteractionCounts(ctx context.Context, documentI
 }
 
 func (r *postgresRepository) GetInteractionData(ctx context.Context, documentIDs []int64, currentUserID int64) (map[int64]models.InteractionData, error) {
+	const op = "repository.GetInteractionData"
 	query := `
         SELECT
             d.id AS document_id,
@@ -224,7 +246,8 @@ func (r *postgresRepository) GetInteractionData(ctx context.Context, documentIDs
 
 	rows, err := r.db.Query(ctx, query, documentIDs, currentUserID)
 	if err != nil {
-		return nil, fmt.Errorf("ошибка при выполнении запроса на получение данных о взаимодействиях: %w", err)
+		r.log.Error("failed to query interaction data", slog.String("op", op), slog.Any("error", err))
+		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	defer rows.Close()
 
@@ -239,7 +262,8 @@ func (r *postgresRepository) GetInteractionData(ctx context.Context, documentIDs
 			&data.ViewedBy,
 			&data.IsViewedByCurrentUser,
 		); err != nil {
-			return nil, fmt.Errorf("ошибка при сканировании данных о взаимодействиях: %w", err)
+			r.log.Error("failed to scan interaction data", slog.String("op", op), slog.Any("error", err))
+			return nil, fmt.Errorf("%s: %w", op, err)
 		}
 		dataMap[data.DocumentID] = data
 	}
