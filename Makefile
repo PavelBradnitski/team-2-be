@@ -1,7 +1,9 @@
-# Makefile в корне проекта team-2-be
 
 # Переменные
 PROJECT_NAME=team-2-be
+
+# Перечисляем все наши сервисы здесь
+SERVICES := user-service file-storage-service document-service interaction-service
 
 # Цель для сборки всех образов
 build:
@@ -26,3 +28,17 @@ down:
 rebuild: build up
 
 .PHONY: build up down rebuild
+
+
+
+# .PHONY означает, что 'tidy' - это имя команды, а не файла
+.PHONY: tidy
+
+# Описываем, что делает команда 'tidy'
+tidy:
+	@echo "--- Tidying all Go modules ---"
+	@for service in $(SERVICES); do \
+		echo "=> Tidying $$service..."; \
+		(cd $$service && go mod tidy); \
+	done
+	@echo "--- Done ---"

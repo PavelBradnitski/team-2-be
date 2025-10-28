@@ -23,6 +23,7 @@ type Config struct {
 	FileStorageServiceURL string
 	UserServiceURL        string
 	InteractionServiceURL string
+	Env                   string
 }
 
 func LoadConfig() (*Config, error) {
@@ -36,6 +37,7 @@ func LoadConfig() (*Config, error) {
 		FileStorageServiceURL: os.Getenv("FILE_STORAGE_SERVICE_URL"),
 		UserServiceURL:        os.Getenv("USER_SERVICE_URL"),
 		InteractionServiceURL: os.Getenv("INTERACTION_SERVICE_URL"),
+		Env:                   os.Getenv("ENV_MODE"),
 		Postgres: PostgresConfig{
 			User:     os.Getenv("DB_USER"),
 			Password: os.Getenv("DB_PASSWORD"),

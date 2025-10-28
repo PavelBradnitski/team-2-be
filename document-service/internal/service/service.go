@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"time"
 
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/clients"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/dto"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/models"
@@ -17,40 +19,54 @@ import (
 
 var ErrForbidden = errors.New("access denied")
 
-type ListDocumentsParams struct {
-	SearchTerm *string
-	// VisibleTo  []string
-	SortBy    string
-	SortOrder string
-}
-
 // DocumentService определяет методы бизнес-логики для работы с документами.
 type DocumentService struct {
 	repo              repository.DocumentRepository
 	fileClient        clients.FileStorageClient
 	interactionClient clients.InteractionClient
 	userClient        clients.UserClient
+	logger            *slog.Logger
 }
 
 // NewDocumentService создает новый экземпляр DocumentService.
-func NewDocumentService(repo repository.DocumentRepository, fileClient clients.FileStorageClient, interactionClient clients.InteractionClient, userClient clients.UserClient) *DocumentService {
+func NewDocumentService(
+	repo repository.DocumentRepository,
+	fileClient clients.FileStorageClient,
+	interactionClient clients.InteractionClient,
+	userClient clients.UserClient,
+	logger *slog.Logger,
+) *DocumentService {
 	return &DocumentService{
 		repo:              repo,
 		fileClient:        fileClient,
 		interactionClient: interactionClient,
 		userClient:        userClient,
+		logger:            logger,
 	}
+}
+
+func (s *DocumentService) loggerFromCtx(ctx context.Context) *slog.Logger {
+	if logger, ok := ctx.Value("logger").(*slog.Logger); ok {
+		return logger
+	}
+	return s.logger
 }
 
 // CreateDocument обрабатывает логику создания документа.
 func (s *DocumentService) CreateDocument(ctx context.Context, input dto.CreateDocumentInput, authorID int64, filename string, file io.Reader) (int64, error) {
+
+	logger := s.loggerFromCtx(ctx)
+	logger.Info("creating new document")
+
 	// TODO: Здесь должна быть логика валидации полей согласно требованиям,
 	// например, проверка длины названия, допустимых символов и т.д.
 
 	fileID, err := s.fileClient.UploadFile(ctx, filename, file)
 	if err != nil {
+		logger.Error("failed to upload file", slog.Any("error", err))
 		return 0, fmt.Errorf("failed to upload file: %w", err)
 	}
+	logger.Debug("file uploaded successfully", slog.String("file_id", fileID))
 
 	doc := &models.Document{
 		Title:     input.Title,
@@ -61,46 +77,45 @@ func (s *DocumentService) CreateDocument(ctx context.Context, input dto.CreateDo
 		CreatedAt: time.Now(),
 	}
 
-	return s.repo.Create(ctx, doc)
+	docID, err := s.repo.Create(ctx, doc)
+	if err != nil {
+		logger.Error("failed to create document record in db", slog.Any("error", err))
+		return 0, err
+	}
+
+	logger.Info("document created successfully", slog.Int64("doc_id", docID))
+	return docID, nil
 }
 
-// ListDocuments - финальная версия, которая агрегирует данные для списка документов.
-func (s *DocumentService) ListDocuments(ctx context.Context, params ListDocumentsParams, userID int64, userRole string) ([]dto.DocumentListItemResponse, error) {
-	// 1. Получаем базовый список документов из репозитория.
-	// Он уже отфильтрован по роли, отсортирован и использует поиск.
+// ListDocuments
+func (s *DocumentService) ListDocuments(ctx context.Context, params dto.ListDocumentsParams, userID int64, userRole string) ([]dto.DocumentListItemResponse, error) {
+	logger := s.loggerFromCtx(ctx)
+	logger.Info("listing documents")
+
+	// Получаем базовый список документов из репозитория.
 	repoParams := repository.GetDocumentsParams{
 		SearchTerm: params.SearchTerm,
 		VisibleTo:  []string{userRole},
 		SortBy:     params.SortBy,
 		SortOrder:  params.SortOrder,
 	}
-	log.Printf("repoParams: %v\n", repoParams)
+	logger.Debug("fetching documents from repository", slog.Any("params", repoParams))
 	docs, err := s.repo.GetWithFilters(ctx, repoParams)
 	if err != nil {
+		logger.Error("failed to get documents from repository", slog.Any("error", err))
 		return nil, fmt.Errorf("failed to get documents from repository: %w", err)
 	}
 	log.Printf("Got docs: %v\n", docs)
 	// Если документов нет, сразу возвращаем пустой слайс.
 	if len(docs) == 0 {
+		logger.Debug("no documents found for given criteria")
 		return []dto.DocumentListItemResponse{}, nil
 	}
 
-	// 2. Собираем ID для bulk-запросов.
-	docIDs := make([]int64, len(docs))
-	// Используем map, чтобы получить только уникальные ID авторов.
-	authorIDSet := make(map[int64]bool)
-	for i, doc := range docs {
-		docIDs[i] = doc.ID
-		if !authorIDSet[doc.AuthorID] {
-			authorIDSet[doc.AuthorID] = true
-		}
-	}
-	authorIDs := make([]int64, 0, len(authorIDSet))
-	for id := range authorIDSet {
-		authorIDs = append(authorIDs, id)
-	}
-
-	// 3. Конкурентно запрашиваем данные у других сервисов.
+	// Собираем ID для bulk-запросов.
+	docIDs, authorIDs := s.collectIDs(docs)
+	logger.Debug("fetching additional data", slog.Any("doc_ids", docIDs), slog.Any("author_ids", authorIDs))
+	// Конкурентно запрашиваем данные у других сервисов.
 	g, gCtx := errgroup.WithContext(ctx)
 	var interactions map[int64]clients.InteractionData
 	var authors map[int64]clients.UserInfo
@@ -126,106 +141,20 @@ func (s *DocumentService) ListDocuments(ctx context.Context, params ListDocument
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
-	log.Printf("Got interations: %v\n", interactions)
-	log.Printf("Got authors: %v\n", authors)
-	// 4. Собираем финальный DTO-ответ.
-	response := make([]dto.DocumentListItemResponse, len(docs))
-	for i, doc := range docs {
-		// Получаем данные по ID, с проверкой на случай отсутствия.
-		interactionData := interactions[doc.ID] // Если нет, вернется пустая структура
-		authorInfo := authors[doc.AuthorID]     // Если нет, вернется пустая структура
-
-		authorName := "Unknown User"
-		if authorInfo.Name != "" {
-			authorName = authorInfo.Name
-		}
-
-		var visibleTo interface{}
-		if len(doc.VisibleTo) == 0 {
-			visibleTo = "all"
-		} else {
-			visibleTo = doc.VisibleTo
-		}
-
-		response[i] = dto.DocumentListItemResponse{
-			ID:                  doc.ID,
-			Title:               doc.Title,
-			AuthorID:            doc.AuthorID,
-			AuthorName:          authorName,
-			CreatedAt:           doc.CreatedAt.Format(time.RFC3339),
-			CategoryName:        doc.Category, // Пока используем строковое значение из БД
-			VisibleTo:           visibleTo,
-			Likes:               interactionData.Likes,
-			Comments:            interactionData.CommentsCount,
-			ViewedByCurrentUser: interactionData.IsViewedByCurrentUser,
-		}
-	}
+	logger.Debug("successfully fetched additional data")
+	response := s.mapDocsToResponseList(docs, interactions, authors)
+	logger.Info("successfully listed documents", slog.Int("count", len(response)))
 
 	return response, nil
 }
 
-func (s *DocumentService) UpdateDocument(ctx context.Context, id int64, userID int64, userRole string, input dto.UpdateDocumentInput) error {
-	existingDoc, err := s.repo.GetByID(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	// TODO: Заменить "admin" на значения из UserRole
-	if existingDoc.AuthorID != userID && userRole != "admin" {
-		return ErrForbidden
-	}
-	existingDoc.Title = input.Title
-	existingDoc.Category = input.Category
-	existingDoc.VisibleTo = input.VisibleTo
-
-	return s.repo.Update(ctx, existingDoc)
-}
-
-func (s *DocumentService) PatchDocument(ctx context.Context, id int64, userID int64, userRole string, input dto.PatchDocumentInput) error {
-	existingDoc, err := s.repo.GetByID(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	if existingDoc.AuthorID != userID && userRole != "admin" {
-		return ErrForbidden
-	}
-
-	if input.Title != nil {
-		existingDoc.Title = *input.Title
-	}
-	if input.Category != nil {
-		existingDoc.Category = *input.Category
-	}
-	if input.VisibleTo != nil {
-		existingDoc.VisibleTo = *input.VisibleTo
-	}
-
-	return s.repo.Update(ctx, existingDoc)
-}
-
-func (s *DocumentService) DeleteDocument(ctx context.Context, id int64, userID int64, userRole string) error {
-	existingDoc, err := s.repo.GetByID(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	if existingDoc.AuthorID != userID && userRole != "admin" {
-		return ErrForbidden
-	}
-	if err := s.repo.Delete(ctx, id); err != nil {
-		return err
-	}
-	if err := s.fileClient.DeleteFile(ctx, existingDoc.FileID); err != nil {
-		log.Printf("WARN: failed to delete file %s from storage, but document record was deleted: %v", existingDoc.FileID, err)
-	}
-
-	return nil
-}
-
 func (s *DocumentService) GetDocumentDetails(ctx context.Context, docID int64, userID int64) (*dto.DocumentResponse, error) {
+	logger := s.loggerFromCtx(ctx)
+	logger.Info("listing documents by id")
+
 	doc, err := s.repo.GetByID(ctx, docID)
 	if err != nil {
+		logger.Error("failed to get document", slog.Any("error", err))
 		return nil, err
 	}
 
@@ -271,9 +200,122 @@ func (s *DocumentService) GetDocumentDetails(ctx context.Context, docID int64, u
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
+	logger.Debug("successfully fetched additional data")
 
-	// 4. Все данные успешно собраны, собираем финальный DTO.
-	return s.mapDocumentToResponse(doc, interactions[doc.ID], authors, fileInfo), nil
+	response := s.mapDocumentToResponse(doc, interactions[doc.ID], authors, fileInfo)
+
+	logger.Info("successfully find document")
+	return response, nil
+}
+
+func (s *DocumentService) UpdateDocument(ctx context.Context, id int64, userID int64, userRole string, input dto.UpdateDocumentInput) error {
+	logger := s.loggerFromCtx(ctx).With(slog.Int64("doc_id", id))
+	logger.Info("updating document")
+
+	existingDoc, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		logger.Error("failed to get document for update", slog.Any("error", err))
+		return err
+	}
+	if input.VisibleTo != nil {
+		for _, v := range input.VisibleTo {
+			if !roles.IsValid(v) {
+				logger.Warn("validation failed for role", slog.String("role", v))
+				return errors.New("invalid role provided")
+			}
+		}
+	}
+	if existingDoc.AuthorID != userID && userRole != string(roles.Admin) {
+		logger.Warn("update access denied", slog.Int64("owner_id", existingDoc.AuthorID))
+		return ErrForbidden
+	}
+	existingDoc.Title = input.Title
+	existingDoc.Category = input.Category
+	existingDoc.VisibleTo = input.VisibleTo
+
+	err = s.repo.Update(ctx, existingDoc)
+	if err != nil {
+		logger.Error("failed to update document in db", slog.Any("error", err))
+		return err
+	}
+
+	logger.Info("document updated successfully")
+	return nil
+}
+
+func (s *DocumentService) PatchDocument(ctx context.Context, id int64, userID int64, userRole string, input dto.PatchDocumentInput) error {
+	logger := s.loggerFromCtx(ctx).With(slog.Int64("doc_id", id))
+	logger.Info("patch document")
+
+	if input.VisibleTo != nil {
+		for _, v := range *input.VisibleTo {
+			if !roles.IsValid(v) {
+				logger.Warn("validation failed for role", slog.String("role", v))
+				return errors.New("invalid role provided")
+			}
+		}
+	}
+
+	existingDoc, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		logger.Error("failed to get document for update", slog.Any("error", err))
+		return err
+	}
+	if existingDoc.AuthorID != userID && userRole != string(roles.Admin) {
+		logger.Warn("update access denied", slog.Int64("owner_id", existingDoc.AuthorID))
+		return ErrForbidden
+	}
+
+	if input.Title != nil {
+		existingDoc.Title = *input.Title
+	}
+	if input.Category != nil {
+		existingDoc.Category = *input.Category
+	}
+	if input.VisibleTo != nil {
+		existingDoc.VisibleTo = *input.VisibleTo
+	}
+
+	err = s.repo.Update(ctx, existingDoc)
+	if err != nil {
+		logger.Error("failed to update document in db", slog.Any("error", err))
+		return err
+	}
+
+	logger.Info("document updated successfully")
+	return nil
+
+}
+
+func (s *DocumentService) DeleteDocument(ctx context.Context, id int64, userID int64, userRole string) error {
+	logger := s.loggerFromCtx(ctx).With(slog.Int64("doc_id", id))
+	logger.Info("deleting document")
+
+	existingDoc, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		logger.Error("failed to get document for deletion", slog.Any("error", err))
+		return err
+	}
+
+	if existingDoc.AuthorID != userID && userRole != "admin" {
+		logger.Warn("delete access denied", slog.Int64("owner_id", existingDoc.AuthorID))
+		return ErrForbidden
+	}
+	if err := s.repo.Delete(ctx, id); err != nil {
+		logger.Error("failed to delete document from db", slog.Any("error", err))
+		return err
+	}
+	if err := s.fileClient.DeleteFile(ctx, existingDoc.FileID); err != nil {
+		logger.Warn(
+			"failed to delete file from storage, but document record was deleted",
+			slog.String("file_id", existingDoc.FileID),
+			slog.Any("error", err),
+		)
+	}
+
+	logger.Info("document deleted successfully")
+
+	return nil
 }
 
 // Вспомогательная функция для маппинга
@@ -304,4 +346,45 @@ func (s *DocumentService) mapDocumentToResponse(doc *models.Document, interactio
 		FileName:            fileInfo.FileName,
 		FileSize:            fileInfo.FileSize,
 	}
+}
+
+func (s *DocumentService) collectIDs(docs []models.Document) (docIDs, authorIDs []int64) {
+	docIDs = make([]int64, len(docs))
+	authorIDSet := make(map[int64]bool)
+	for i, doc := range docs {
+		docIDs[i] = doc.ID
+		if !authorIDSet[doc.AuthorID] {
+			authorIDSet[doc.AuthorID] = true
+		}
+	}
+	authorIDs = make([]int64, 0, len(authorIDSet))
+	for id := range authorIDSet {
+		authorIDs = append(authorIDs, id)
+	}
+	return
+}
+
+func (s *DocumentService) mapDocsToResponseList(docs []models.Document, interactions map[int64]clients.InteractionData, authors map[int64]clients.UserInfo) []dto.DocumentListItemResponse {
+	response := make([]dto.DocumentListItemResponse, len(docs))
+	for i, doc := range docs {
+		interactionData := interactions[doc.ID]
+		authorInfo := authors[doc.AuthorID]
+		authorName := "Unknown User"
+		if authorInfo.Name != "" {
+			authorName = authorInfo.Name
+		}
+		var visibleTo interface{}
+		if len(doc.VisibleTo) == 0 {
+			visibleTo = "all"
+		} else {
+			visibleTo = doc.VisibleTo
+		}
+		response[i] = dto.DocumentListItemResponse{
+			ID: doc.ID, Title: doc.Title, AuthorID: doc.AuthorID, AuthorName: authorName,
+			CreatedAt: doc.CreatedAt.Format(time.RFC3339), CategoryName: doc.Category,
+			VisibleTo: visibleTo, Likes: interactionData.Likes, Comments: interactionData.CommentsCount,
+			ViewedByCurrentUser: interactionData.IsViewedByCurrentUser,
+		}
+	}
+	return response
 }

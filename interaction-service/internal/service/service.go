@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"log/slog"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/repository"
@@ -22,11 +23,12 @@ type InteractionService interface {
 
 type interactionService struct {
 	repo repository.InteractionRepository
+	log  *slog.Logger
 }
 
 // NewInteractionService создает новый экземпляр сервиса.
-func NewInteractionService(repo repository.InteractionRepository) InteractionService {
-	return &interactionService{repo: repo}
+func NewInteractionService(repo repository.InteractionRepository, log *slog.Logger) InteractionService {
+	return &interactionService{repo: repo, log: log}
 }
 
 func (s *interactionService) LikeDocument(ctx context.Context, documentID, userID int64) (bool, error) {

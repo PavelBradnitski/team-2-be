@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/models"
@@ -12,20 +13,24 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// PostgresRepository теперь хранит пул соединений pgx
+// PostgresRepository
 type PostgresRepository struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	logger *slog.Logger
 }
 
-// NewPostgresRepository принимает *pgxpool.Pool
-func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
-	return &PostgresRepository{pool: pool}
+// NewPostgresRepository
+func NewPostgresRepository(pool *pgxpool.Pool, logger *slog.Logger) *PostgresRepository {
+	return &PostgresRepository{
+		pool:   pool,
+		logger: logger,
+	}
 }
 
 func (r *PostgresRepository) Create(ctx context.Context, doc *models.Document) (int64, error) {
 	query := `INSERT INTO documents (title, author_id, category, visible_to, file_id, created_at)
               VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`
-
+	r.logger.Debug("executing create query", slog.String("query", query), slog.Any("args", doc))
 	var docID int64
 	// Используем pool.QueryRow
 	err := r.pool.QueryRow(ctx, query,
@@ -65,6 +70,8 @@ func (r *PostgresRepository) GetWithFilters(ctx context.Context, params GetDocum
 		baseQuery += " ORDER BY created_at DESC"
 	}
 
+	r.logger.Debug("executing get with filters query", slog.String("query", baseQuery), slog.Any("args", args))
+
 	rows, err := r.pool.Query(ctx, baseQuery, args...)
 	if err != nil {
 		return nil, fmt.Errorf("repository.GetWithFilters query: %w", err)
@@ -83,6 +90,8 @@ func (r *PostgresRepository) GetByID(ctx context.Context, id int64) (*models.Doc
 	query := `SELECT id, title, author_id, category, visible_to, file_id, created_at
 	          FROM documents WHERE id = $1`
 
+	r.logger.Debug("executing get by id query", slog.String("query", query), slog.Int64("id", id))
+
 	rows, err := r.pool.Query(ctx, query, id)
 	if err != nil {
 		return nil, fmt.Errorf("repository.GetByID query: %w", err)
@@ -91,6 +100,7 @@ func (r *PostgresRepository) GetByID(ctx context.Context, id int64) (*models.Doc
 	doc, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[models.Document])
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
+			r.logger.Debug("document not found by id", slog.Int64("id", id))
 			return nil, ErrDocumentNotFound
 		}
 		return nil, fmt.Errorf("repository.GetByID scan: %w", err)
@@ -100,12 +110,13 @@ func (r *PostgresRepository) GetByID(ctx context.Context, id int64) (*models.Doc
 
 func (r *PostgresRepository) Update(ctx context.Context, doc *models.Document) error {
 	query := `UPDATE documents SET title = $1, category = $2, visible_to = $3 WHERE id = $4`
-
+	r.logger.Debug("executing update query", slog.String("query", query), slog.Int64("id", doc.ID))
 	res, err := r.pool.Exec(ctx, query, doc.Title, doc.Category, doc.VisibleTo, doc.ID)
 	if err != nil {
 		return fmt.Errorf("repository.Update: %w", err)
 	}
 	if res.RowsAffected() == 0 {
+		r.logger.Debug("document not found for update", slog.Int64("id", doc.ID))
 		return ErrDocumentNotFound
 	}
 	return nil
@@ -113,11 +124,15 @@ func (r *PostgresRepository) Update(ctx context.Context, doc *models.Document) e
 
 func (r *PostgresRepository) Delete(ctx context.Context, id int64) error {
 	query := `DELETE FROM documents WHERE id = $1`
+
+	r.logger.Debug("executing delete query", slog.String("query", query), slog.Int64("id", id))
+
 	res, err := r.pool.Exec(ctx, query, id)
 	if err != nil {
 		return fmt.Errorf("repository.Delete: %w", err)
 	}
 	if res.RowsAffected() == 0 {
+		r.logger.Debug("document not found for deletion", slog.Int64("id", id))
 		return ErrDocumentNotFound
 	}
 	return nil
