@@ -32,7 +32,7 @@ func (s *APIServer) RegisterProtectedRoutes(mux *http.ServeMux) {
 	// Эта цепочка для действий, где пользователь должен быть администратором
 	adminOnlyChain := func(handler http.HandlerFunc) http.Handler {
 		// Сначала проверяем токен, затем проверяем роль
-		return AuthMiddleware(RoleMiddleware("Администратор")(handler))
+		return AuthMiddleware(RoleMiddleware("admin")(handler))
 	}
 
 	// Создавать профили может только администратор

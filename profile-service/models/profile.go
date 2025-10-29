@@ -10,11 +10,9 @@ type User struct {
 	AvatarURL *string `json:"avatar_url,omitempty"`
 }
 
-// Структура для "заявок" (claims) внутри JWT
 type JWTClaims struct {
-	UserID string `json:"userID"`
-	Role   string `json:"role"`
 	jwt.RegisteredClaims
+	UserID int64 `json:"user_id"`
 }
 
 // Структура для запроса на обновление профиля

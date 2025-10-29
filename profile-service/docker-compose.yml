@@ -2,7 +2,7 @@ services:
   app:
     build: .
     ports:
-      - "8080:8080"
+      - "8084:8084"
     env_file:
       - .env
     # Теперь app зависит от db и minio

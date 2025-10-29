@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/models"
@@ -22,14 +23,12 @@ const UserRoleKey AuthContextKey = "userRole"
 // Проверяет JWT токен из Authorization
 func AuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Получаем заголовок Authorization
 		authHeader := r.Header.Get("Authorization")
 		if authHeader == "" {
 			http.Error(w, "Unauthorized: отсутствует заголовок Authorization", http.StatusUnauthorized)
 			return
 		}
 
-		// Проверяем, что заголовок в формате "Bearer <token>"
 		headerParts := strings.Split(authHeader, " ")
 		if len(headerParts) != 2 || strings.ToLower(headerParts[0]) != "bearer" {
 			http.Error(w, "Unauthorized: неверный формат заголовка Authorization", http.StatusUnauthorized)
@@ -37,15 +36,12 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		}
 
 		tokenString := headerParts[1]
-		claims := &models.JWTClaims{}
+		claims := &models.JWTClaims{} // Используем нашу новую правильную структуру
 
-		// Парсим и валидируем токен
 		token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
-			// Убеждаемся, что алгоритм подписи тот, который мы ожидаем (HS256)
 			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 			}
-			// Возвращаем секретный ключ для проверки подписи
 			jwtSecret := os.Getenv("JWT_SECRET_KEY")
 			return []byte(jwtSecret), nil
 		})
@@ -56,10 +52,21 @@ func AuthMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		// Сохраняем claims, если токен valid
+		// --- ИЗВЛЕКАЕМ РОЛЬ ИЗ ПОЛЯ AUDIENCE ---
+		var userRole string
+		// claims.Audience будет иметь тип []string благодаря RegisteredClaims
+		if len(claims.Audience) > 0 {
+			// Берем первую роль из списка, как в старом коде
+			userRole = claims.Audience[0]
+		} else {
+			log.Printf("Токен для пользователя %d не содержит роли в поле 'aud'", claims.UserID)
+			http.Error(w, "Unauthorized: не удалось определить роль пользователя", http.StatusUnauthorized)
+			return
+		}
+
+		// Сохраняем ID и роль в контекст
 		ctx := context.WithValue(r.Context(), UserIDKey, claims.UserID)
-		// Сохраняем роль как строку
-		ctx = context.WithValue(ctx, UserRoleKey, string(claims.Role))
+		ctx = context.WithValue(ctx, UserRoleKey, userRole)
 
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -68,11 +75,19 @@ func AuthMiddleware(next http.Handler) http.Handler {
 // Проверяет, имеет ли пользователь доступ к профилю
 func ProfileAccessMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Получаем ID из URL
-		requestedUserID := r.PathValue("userId")
+		// Получаем ID из URL (это всегда строка)
+		requestedUserIDStr := r.PathValue("userId")
 
-		// Получаем ID аутентифицированного пользователя
-		authUserID, ok := r.Context().Value(UserIDKey).(string)
+		// Конвертируем строку из URL в int64 для сравнения
+		requestedUserID, err := strconv.ParseInt(requestedUserIDStr, 10, 64)
+		if err != nil {
+			// Если в URL не число, это некорректный запрос
+			http.Error(w, "Bad Request: ID пользователя должен быть числом", http.StatusBadRequest)
+			return
+		}
+
+		// Получаем ID аутентифицированного пользователя из контекста (теперь это int64)
+		authUserID, ok := r.Context().Value(UserIDKey).(int64)
 		if !ok {
 			http.Error(w, "Internal Server Error: не удалось получить ID пользователя из контекста", http.StatusInternalServerError)
 			return
@@ -80,7 +95,7 @@ func ProfileAccessMiddleware(next http.Handler) http.Handler {
 
 		// Пользователь может получить или изменить только свой собственный профиль
 		if requestedUserID != authUserID {
-			log.Printf("Доступ запрещен: пользователь %s пытается получить доступ к профилю %s", authUserID, requestedUserID)
+			log.Printf("Доступ запрещен: пользователь %d пытается получить доступ к профилю %d", authUserID, requestedUserID)
 			http.Error(w, "Forbidden: у вас нет прав на доступ к этому профилю", http.StatusForbidden)
 			return
 		}

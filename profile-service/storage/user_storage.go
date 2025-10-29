@@ -22,7 +22,7 @@ func (s *UserStore) GetByID(id string) (*models.User, error) {
 	user := &models.User{}
 	var avatarURL sql.NullString
 
-	query := "SELECT id, first_name, last_name, avatar_url FROM users WHERE id = $1"
+	query := "SELECT id, first_name, last_name, avatar_url FROM profile WHERE id = $1"
 	err := s.DB.QueryRow(query, id).Scan(&user.ID, &user.FirstName, &user.LastName, &avatarURL)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -40,28 +40,28 @@ func (s *UserStore) GetByID(id string) (*models.User, error) {
 
 // Обновление имени и фамилии
 func (s *UserStore) Update(id string, req models.UpdateProfileRequest) error {
-	query := "UPDATE users SET first_name = $1, last_name = $2 WHERE id = $3"
+	query := "UPDATE profile SET first_name = $1, last_name = $2 WHERE id = $3"
 	_, err := s.DB.Exec(query, req.FirstName, req.LastName, id)
 	return err
 }
 
 // Обновляет аватар
 func (s *UserStore) UpdateAvatar(userID, avatarURL string) error {
-	query := "UPDATE users SET avatar_url = $1 WHERE id = $2"
+	query := "UPDATE profile SET avatar_url = $1 WHERE id = $2"
 	_, err := s.DB.Exec(query, avatarURL, userID)
 	return err
 }
 
 // Удаляет фото профиля
 func (s *UserStore) DeleteAvatar(userID string) error {
-	query := "UPDATE users SET avatar_url = NULL WHERE id = $1"
+	query := "UPDATE profile SET avatar_url = NULL WHERE id = $1"
 	_, err := s.DB.Exec(query, userID)
 	return err
 }
 
 // Создаёт нового пользователя в БД с пустым аватаром
 func (s *UserStore) Create(user *models.User) error {
-	query := "INSERT INTO users (id, first_name, last_name, avatar_url) VALUES ($1, $2, $3, NULL)"
+	query := "INSERT INTO profile (id, first_name, last_name, avatar_url) VALUES ($1, $2, $3, NULL)"
 	_, err := s.DB.Exec(query, user.ID, user.FirstName, user.LastName)
 	return err
 }
