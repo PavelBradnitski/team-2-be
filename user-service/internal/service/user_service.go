@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/clients"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/contextkeys"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
 )
@@ -28,24 +31,27 @@ var isAlphaRegex = regexp.MustCompile(`^[\p{L}]+$`)
 
 // UserService содержит бизнес-логику для управления пользователями.
 type UserService struct {
-	log           *slog.Logger
 	repo          repository.UserRepository
 	authService   *AuthService
 	notifyService *NotificationService
+	profileClient *clients.ProfileServiceClient
+	log           *slog.Logger
 }
 
 // NewUserService создает новый экземпляр UserService.
 func NewUserService(
-	log *slog.Logger,
 	repo repository.UserRepository,
-	authService *AuthService,
-	notifyService *NotificationService,
+	authSvc *AuthService,
+	notifySvc *NotificationService,
+	profileClient *clients.ProfileServiceClient,
+	log *slog.Logger,
 ) *UserService {
 	return &UserService{
-		log:           log,
 		repo:          repo,
-		authService:   authService,
-		notifyService: notifyService,
+		authService:   authSvc,
+		notifyService: notifySvc,
+		profileClient: profileClient,
+		log:           log,
 	}
 }
 
@@ -110,6 +116,25 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 		return nil, fmt.Errorf("ошибка при проверке email: %w", err)
 	}
 
+	authToken, ok := ctx.Value(contextkeys.AuthTokenKey).(string)
+	if !ok || authToken == "" {
+		s.log.Error("Критическая ошибка: токен авторизации не найден в контексте")
+		return nil, errors.New("отсутствует токен авторизации")
+	}
+
+	profileIDStr, err := s.profileClient.CreateProfile(ctx, args.FirstName, args.LastName, authToken)
+	if err != nil {
+		s.log.Error("Не удалось создать профиль в profile-service", slog.Any("error", err))
+		return nil, errors.New("внутренняя ошибка сервера: не удалось создать профиль")
+	}
+	profileID, err := strconv.ParseInt(profileIDStr, 10, 64)
+	if err != nil {
+		s.log.Error("Не удалось преобразовать id профиля из profile-service", slog.Any("error", err))
+	}
+	s.log.Info("Профиль успешно создан в profile-service",
+		slog.String("profile_id", profileIDStr),
+		slog.String("profile_id", profileIDStr))
+
 	tx, err := s.repo.BeginTx(ctx)
 	if err != nil {
 		s.log.Error("Ошибка начала транзакции", slog.Any("error", err))
@@ -118,8 +143,9 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 	defer tx.Rollback(ctx)
 	// TODO: добавить вызов profile-service с полями FirstName и LastName
 	now := time.Now()
+
 	user := &models.User{
-		ProfileId: 1, // заменить на реальное значение из profile-service
+		ProfileId: profileID,
 		// FirstName: args.FirstName,
 		// LastName:  args.LastName,
 		Email:     args.Email,
@@ -135,6 +161,7 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 			slog.String("email", user.Email),
 			slog.Any("error", err),
 		)
+		// TODO: Логика компенсации - удаление профиля
 		return nil, errors.New("не удалось создать пользователя")
 	}
 
@@ -154,6 +181,7 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 			slog.Int64("user_id", user.ID),
 			slog.Any("error", err),
 		)
+		// TODO: Логика компенсации - удаление профиля
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
 

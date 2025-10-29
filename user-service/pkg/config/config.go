@@ -24,17 +24,19 @@ type SMTPConfig struct {
 
 // AppConfig хранит общие параметры приложения.
 type AppConfig struct {
-	JWTSecret   string // Секретный ключ для подписи JWT
-	FrontendURL string // URL фронтенда для генерации ссылок в письмах
-	Env         string // определяем prod или dev для логгера
+	ProfileServiceURL string
+	JWTSecret         string // Секретный ключ для подписи JWT
+	FrontendURL       string // URL фронтенда для генерации ссылок в письмах
+	Env               string // определяем prod или dev для логгера
 }
 
 // Config - это общая структура конфигурации для всего приложения.
 type Config struct {
 	ServerPort string
-	DB         PostgresConfig
-	SMTP       SMTPConfig
-	App        AppConfig
+
+	DB   PostgresConfig
+	SMTP SMTPConfig
+	App  AppConfig
 }
 
 // Load загружает конфигурацию из .env файла и переменных окружения.
@@ -57,9 +59,10 @@ func Load() (*Config, error) {
 			Sender: os.Getenv("SMTP_SENDER"),
 		},
 		App: AppConfig{
-			JWTSecret:   os.Getenv("JWT_SECRET"),
-			FrontendURL: os.Getenv("FRONTEND_URL"),
-			Env:         os.Getenv("ENV_MODE"),
+			JWTSecret:         os.Getenv("JWT_SECRET"),
+			FrontendURL:       os.Getenv("FRONTEND_URL"),
+			Env:               os.Getenv("ENV_MODE"),
+			ProfileServiceURL: os.Getenv("PROFILE_SERVICE_URL"),
 		},
 	}
 

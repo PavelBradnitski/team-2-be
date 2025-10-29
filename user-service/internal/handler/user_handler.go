@@ -82,10 +82,10 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 		return
 	}
 	response := UserResponse{
-		ID:        user.ID,
-		ProfileId: user.ProfileId,
-		// FirstName: user.FirstName,
-		// LastName:  user.LastName,
+		ID: user.ID,
+		//ProfileId: user.ProfileId,
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
 		Email:     user.Email,
 		Role:      string(user.Role),
 		Status:    string(user.Status),
