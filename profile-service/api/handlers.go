@@ -29,13 +29,18 @@ func (s *APIServer) RegisterProtectedRoutes(mux *http.ServeMux) {
 		return AuthMiddleware(ProfileAccessMiddleware(handler))
 	}
 	adminOnlyChain := func(handler http.HandlerFunc) http.Handler {
-		return AuthMiddleware(RoleMiddleware("Администратор")(handler))
+		return AuthMiddleware(RoleMiddleware("admin")(handler))
+	}
+	authOnlyChain := func(handler http.HandlerFunc) http.Handler {
+		return AuthMiddleware(handler)
 	}
 	mux.Handle("POST /api/v1/profile", adminOnlyChain(s.handleCreateProfile))
 	mux.Handle("GET /api/v1/profile/{userId}", profileOwnerChain(s.handleGetProfile))
 	mux.Handle("PUT /api/v1/profile/{userId}", profileOwnerChain(s.handleUpdateProfile))
 	mux.Handle("POST /api/v1/profile/{userId}/avatar", profileOwnerChain(s.handleUploadAvatar))
 	mux.Handle("DELETE /api/v1/profile/{userId}/avatar", profileOwnerChain(s.handleDeleteAvatar))
+
+	mux.Handle("POST /api/v1/profiles", authOnlyChain(s.handleGetProfiles))
 }
 
 // POST /api/v1/profile - Создает профиль пользователя.
@@ -88,6 +93,34 @@ func (s *APIServer) handleGetProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	RespondWithJSON(w, http.StatusOK, user)
+}
+
+// Определяем структуру для входящего JSON-запроса.
+type getProfilesRequest struct {
+	IDs []int64 `json:"ids"`
+}
+
+// POST /api/v1/profiles - Получает массив профилей по массиву ID.
+func (s *APIServer) handleGetProfiles(w http.ResponseWriter, r *http.Request) {
+	var req getProfilesRequest
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		RespondWithError(w, http.StatusBadRequest, "Bad Request: Неверный формат JSON")
+		return
+	}
+
+	if len(req.IDs) == 0 {
+		RespondWithJSON(w, http.StatusOK, []models.User{})
+		return
+	}
+
+	users, err := s.UserStore.GetByIDs(req.IDs)
+	if err != nil {
+		RespondWithError(w, http.StatusInternalServerError, "Внутренняя ошибка сервера")
+		return
+	}
+
+	RespondWithJSON(w, http.StatusOK, users)
 }
 
 // PUT /api/v1/profile/{userId} - Обновляет профиль пользователя.

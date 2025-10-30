@@ -1,6 +1,6 @@
 module gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service
 
-go 1.25.1
+go 1.24.1
 
 require (
 	github.com/golang-jwt/jwt/v5 v5.3.0
@@ -8,6 +8,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.7.6
 	github.com/joho/godotenv v1.5.1
+	github.com/lib/pq v1.10.9
 	github.com/minio/minio-go/v7 v7.0.95
 )
 

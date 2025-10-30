@@ -36,7 +36,7 @@ func main() {
 	// Применяем миграции БД при старте.
 	log.Println("Запуск миграций базы данных...")
 	migrationURL := strings.Replace(dbURL, "postgres://", "pgx5://", 1)
-	m, err := migrate.New("file://db/migrations", migrationURL)
+	m, err := migrate.New("file://migrations", migrationURL)
 	if err != nil {
 		log.Fatalf("Ошибка подготовки миграций: %v", err)
 	}
