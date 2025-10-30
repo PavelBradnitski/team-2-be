@@ -7,18 +7,18 @@ import (
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/models"
 )
 
-// Обрабатывает операции с пользователями в БД
+// UserStore - обрабатывает операции с пользователями в БД.
 type UserStore struct {
 	DB *sql.DB
 }
 
-// Новый UserStore
+// NewUserStore - конструктор для UserStore.
 func NewUserStore(db *sql.DB) *UserStore {
 	return &UserStore{DB: db}
 }
 
-// Поиск по ID
-func (s *UserStore) GetByID(id string) (*models.User, error) {
+// GetByID - ищет пользователя по ID (int64).
+func (s *UserStore) GetByID(id int64) (*models.User, error) {
 	user := &models.User{}
 	var avatarURL sql.NullString
 
@@ -26,7 +26,7 @@ func (s *UserStore) GetByID(id string) (*models.User, error) {
 	err := s.DB.QueryRow(query, id).Scan(&user.ID, &user.FirstName, &user.LastName, &avatarURL)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("пользователь с ID %s не найден", id)
+			return nil, fmt.Errorf("пользователь с ID %d не найден", id)
 		}
 		return nil, err
 	}
@@ -38,30 +38,40 @@ func (s *UserStore) GetByID(id string) (*models.User, error) {
 	return user, nil
 }
 
-// Обновление имени и фамилии
-func (s *UserStore) Update(id string, req models.UpdateProfileRequest) error {
+// Create - создает нового пользователя в БД.
+func (s *UserStore) Create(req models.CreateProfileRequest) (*models.User, error) {
+	user := &models.User{
+		ID:        req.ID,
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+	}
+
+	query := "INSERT INTO users (id, first_name, last_name, avatar_url) VALUES ($1, $2, $3, NULL)"
+	_, err := s.DB.Exec(query, user.ID, user.FirstName, user.LastName)
+	if err != nil {
+		return nil, err
+	}
+
+	return user, nil
+}
+
+// Update - обновляет имя и фамилию пользователя (id int64).
+func (s *UserStore) Update(id int64, req models.UpdateProfileRequest) error {
 	query := "UPDATE users SET first_name = $1, last_name = $2 WHERE id = $3"
 	_, err := s.DB.Exec(query, req.FirstName, req.LastName, id)
 	return err
 }
 
-// Обновляет аватар
-func (s *UserStore) UpdateAvatar(userID, avatarURL string) error {
+// UpdateAvatar - обновляет URL аватара пользователя (id int64).
+func (s *UserStore) UpdateAvatar(userID int64, avatarURL string) error {
 	query := "UPDATE users SET avatar_url = $1 WHERE id = $2"
 	_, err := s.DB.Exec(query, avatarURL, userID)
 	return err
 }
 
-// Удаляет фото профиля
-func (s *UserStore) DeleteAvatar(userID string) error {
+// DeleteAvatar - удаляет URL аватара пользователя (id int64).
+func (s *UserStore) DeleteAvatar(userID int64) error {
 	query := "UPDATE users SET avatar_url = NULL WHERE id = $1"
 	_, err := s.DB.Exec(query, userID)
-	return err
-}
-
-// Создаёт нового пользователя в БД с пустым аватаром
-func (s *UserStore) Create(user *models.User) error {
-	query := "INSERT INTO users (id, first_name, last_name, avatar_url) VALUES ($1, $2, $3, NULL)"
-	_, err := s.DB.Exec(query, user.ID, user.FirstName, user.LastName)
 	return err
 }

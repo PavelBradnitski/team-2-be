@@ -2,30 +2,29 @@ package models
 
 import "github.com/golang-jwt/jwt/v5"
 
-// Пользователь
+// User - основная модель профиля пользователя.
 type User struct {
-	ID        string  `json:"id"`
+	ID        int64   `json:"id"`
 	FirstName string  `json:"first_name"`
 	LastName  string  `json:"last_name"`
 	AvatarURL *string `json:"avatar_url,omitempty"`
 }
 
-// Структура для "заявок" (claims) внутри JWT
+// JWTClaims - структура заявок в токене (от коллеги).
 type JWTClaims struct {
-	UserID string `json:"userID"`
-	Role   string `json:"role"`
 	jwt.RegisteredClaims
+	UserID int64 `json:"user_id"`
 }
 
-// Структура для запроса на обновление профиля
+// UpdateProfileRequest - структура для запроса на обновление профиля.
 type UpdateProfileRequest struct {
 	FirstName string `json:"first_name"`
 	LastName  string `json:"last_name"`
 }
 
-// Структура для запроса на создание профиля
+// CreateProfileRequest - структура для запроса на создание профиля.
 type CreateProfileRequest struct {
-	ID        string `json:"id"`
+	ID        int64  `json:"id"`
 	FirstName string `json:"first_name"`
 	LastName  string `json:"last_name"`
 }

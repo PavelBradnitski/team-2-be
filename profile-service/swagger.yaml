@@ -39,7 +39,13 @@ paths:
           content: 
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    example: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+
         '400':
           description: "Ошибка валидации данных"
         '500':
@@ -183,9 +189,6 @@ components:
     User:
       type: object
       properties:
-        id:
-          type: string
-          example: "user-admin-01"
         first_name:
           type: string
           example: "Иван"

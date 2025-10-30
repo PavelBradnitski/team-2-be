@@ -8,204 +8,185 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"strconv"
 	"unicode/utf8"
-
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/storage"
 
 	"github.com/google/uuid"
 	"github.com/minio/minio-go/v7"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/models"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/storage"
 )
 
+// APIServer - хранит зависимости для обработчиков.
 type APIServer struct {
 	UserStore   *storage.UserStore
 	MinioClient *minio.Client
 }
 
-// Регистрирует маршруты(с JWT)
+// RegisterProtectedRoutes - регистрирует все защищенные маршруты API.
 func (s *APIServer) RegisterProtectedRoutes(mux *http.ServeMux) {
-	// Эта цепочка для действий, где пользователь должен быть владельцем профиля
 	profileOwnerChain := func(handler http.HandlerFunc) http.Handler {
 		return AuthMiddleware(ProfileAccessMiddleware(handler))
 	}
-
-	// Эта цепочка для действий, где пользователь должен быть администратором
 	adminOnlyChain := func(handler http.HandlerFunc) http.Handler {
-		// Сначала проверяем токен, затем проверяем роль
 		return AuthMiddleware(RoleMiddleware("Администратор")(handler))
 	}
-
-	// Создавать профили может только администратор
 	mux.Handle("POST /api/v1/profile", adminOnlyChain(s.handleCreateProfile))
-
-	// Получать/редактировать/менять аватар может только владелец профиля
 	mux.Handle("GET /api/v1/profile/{userId}", profileOwnerChain(s.handleGetProfile))
 	mux.Handle("PUT /api/v1/profile/{userId}", profileOwnerChain(s.handleUpdateProfile))
 	mux.Handle("POST /api/v1/profile/{userId}/avatar", profileOwnerChain(s.handleUploadAvatar))
 	mux.Handle("DELETE /api/v1/profile/{userId}/avatar", profileOwnerChain(s.handleDeleteAvatar))
 }
 
-// Получаем инфу о профиле
-func (s *APIServer) handleGetProfile(w http.ResponseWriter, r *http.Request) {
-	userID := r.PathValue("userId")
-
-	user, err := s.UserStore.GetByID(userID)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusNotFound)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(user)
-}
-
-// Обновляет имя и фамилию
-func (s *APIServer) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
-	userID := r.PathValue("userId")
-
-	var req models.UpdateProfileRequest
+// POST /api/v1/profile - Создает профиль пользователя.
+func (s *APIServer) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
+	var req models.CreateProfileRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Bad Request: неверный формат JSON", http.StatusBadRequest)
+		RespondWithError(w, http.StatusBadRequest, "Bad Request: неверный формат JSON")
 		return
 	}
 
-	// Проверка на количество символов
+	if req.ID <= 0 {
+		RespondWithError(w, http.StatusBadRequest, "Validation Error: ID должен быть положительным числом")
+		return
+	}
 	if utf8.RuneCountInString(req.FirstName) > 255 || utf8.RuneCountInString(req.FirstName) == 0 {
-		http.Error(w, "Validation Error: Имя не должно быть пустым или превышать 255 символов", http.StatusBadRequest)
+		RespondWithError(w, http.StatusBadRequest, "Validation Error: Имя не должно быть пустым или превышать 255 символов")
 		return
 	}
 	if utf8.RuneCountInString(req.LastName) > 255 || utf8.RuneCountInString(req.LastName) == 0 {
-		http.Error(w, "Validation Error: Фамилия не должна быть пустой или превышать 255 символов", http.StatusBadRequest)
+		RespondWithError(w, http.StatusBadRequest, "Validation Error: Фамилия не должна быть пустой или превышать 255 символов")
+		return
+	}
+
+	createdUser, err := s.UserStore.Create(req)
+	if err != nil {
+		log.Printf("Ошибка создания профиля: %v", err)
+		RespondWithError(w, http.StatusInternalServerError, "Internal Server Error")
+		return
+	}
+
+	RespondWithJSON(w, http.StatusCreated, map[string]int64{"id": createdUser.ID})
+}
+
+// getInt64UserID - вспомогательная функция для парсинга ID из URL.
+func getInt64UserID(r *http.Request) (int64, error) {
+	userIDStr := r.PathValue("userId")
+	return strconv.ParseInt(userIDStr, 10, 64)
+}
+
+// GET /api/v1/profile/{userId} - Получает профиль пользователя.
+func (s *APIServer) handleGetProfile(w http.ResponseWriter, r *http.Request) {
+	userID, err := getInt64UserID(r)
+	if err != nil {
+		RespondWithError(w, http.StatusBadRequest, "Bad Request: ID пользователя должен быть числом")
+		return
+	}
+
+	user, err := s.UserStore.GetByID(userID)
+	if err != nil {
+		RespondWithError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	RespondWithJSON(w, http.StatusOK, user)
+}
+
+// PUT /api/v1/profile/{userId} - Обновляет профиль пользователя.
+func (s *APIServer) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
+	userID, err := getInt64UserID(r)
+	if err != nil {
+		RespondWithError(w, http.StatusBadRequest, "Bad Request: ID пользователя должен быть числом")
+		return
+	}
+
+	var req models.UpdateProfileRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		RespondWithError(w, http.StatusBadRequest, "Bad Request: неверный формат JSON")
 		return
 	}
 
 	if err := s.UserStore.Update(userID, req); err != nil {
-		log.Printf("Ошибка обновления профиля %s: %v", userID, err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		log.Printf("Ошибка обновления профиля %d: %v", userID, err)
+		RespondWithError(w, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"message": "Данные профиля успешно обновлены"})
+	RespondWithJSON(w, http.StatusOK, map[string]string{"message": "Данные профиля успешно обновлены"})
 }
 
-// Создаём профиль для нового пользователя
-func (s *APIServer) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
-	var req models.CreateProfileRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Bad Request: неверный формат JSON", http.StatusBadRequest)
-		return
-	}
-
-	// Проверка на количество символов
-	if utf8.RuneCountInString(req.FirstName) > 255 || utf8.RuneCountInString(req.FirstName) == 0 {
-		http.Error(w, "Validation Error: Имя не должно быть пустым или превышать 255 символов", http.StatusBadRequest)
-		return
-	}
-	if utf8.RuneCountInString(req.LastName) > 255 || utf8.RuneCountInString(req.LastName) == 0 {
-		http.Error(w, "Validation Error: Фамилия не должна быть пустой или превышать 255 символов", http.StatusBadRequest)
-		return
-	}
-	if req.ID == "" {
-		http.Error(w, "Validation Error: ID не может быть пустым", http.StatusBadRequest)
-		return
-	}
-
-	newUser := &models.User{
-		ID:        req.ID,
-		FirstName: req.FirstName,
-		LastName:  req.LastName,
-	}
-
-	if err := s.UserStore.Create(newUser); err != nil {
-		log.Printf("Ошибка создания профиля %s: %v", req.ID, err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(newUser)
-}
-
-// Загрузкf фото MiniO
+// POST /api/v1/profile/{userId}/avatar - Загружает аватар пользователя.
 func (s *APIServer) handleUploadAvatar(w http.ResponseWriter, r *http.Request) {
-	userID := r.PathValue("userId")
+	userID, err := getInt64UserID(r)
+	if err != nil {
+		RespondWithError(w, http.StatusBadRequest, "Bad Request: ID пользователя должен быть числом")
+		return
+	}
 
-	// Ограничиваем размер файла (например, 10MB)
 	if err := r.ParseMultipartForm(10 << 20); err != nil {
-		http.Error(w, "Файл слишком большой", http.StatusBadRequest)
+		RespondWithError(w, http.StatusBadRequest, "Файл слишком большой (максимум 10MB)")
 		return
 	}
 
 	file, handler, err := r.FormFile("avatar")
 	if err != nil {
-		http.Error(w, "Ошибка при чтении файла", http.StatusBadRequest)
+		RespondWithError(w, http.StatusBadRequest, "Ошибка при чтении файла")
 		return
 	}
 	defer file.Close()
 
-	// Генерируем уникальное имя для файла
-	objectName := fmt.Sprintf("%s-%s", uuid.New().String(), handler.Filename)
+	objectName := fmt.Sprintf("%d-%s-%s", userID, uuid.New().String(), handler.Filename)
 	bucketName := os.Getenv("MINIO_BUCKET_NAME")
 
-	// Загружаем файл в MinIO
 	_, err = s.MinioClient.PutObject(r.Context(), bucketName, objectName, file, handler.Size, minio.PutObjectOptions{
 		ContentType: handler.Header.Get("Content-Type"),
 	})
 	if err != nil {
-		log.Printf("Ошибка загрузки файла в MinIO для %s: %v", userID, err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		log.Printf("Ошибка загрузки файла в MinIO для %d: %v", userID, err)
+		RespondWithError(w, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
 
-	// Формируем URL для доступа к файлу
 	avatarURL := fmt.Sprintf("http://%s/%s/%s", os.Getenv("MINIO_ENDPOINT"), bucketName, objectName)
-
-	// Обновляем URL в базе данных
 	if err := s.UserStore.UpdateAvatar(userID, avatarURL); err != nil {
-		log.Printf("Ошибка обновления аватара в БД для %s: %v", userID, err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		log.Printf("Ошибка обновления аватара в БД для %d: %v", userID, err)
+		RespondWithError(w, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
+	RespondWithJSON(w, http.StatusOK, map[string]string{
 		"message":    "Фото профиля успешно обновлено",
 		"avatar_url": avatarURL,
 	})
 }
 
-// Удаляет фото профиля
+// DELETE /api/v1/profile/{userId}/avatar - Удаляет аватар пользователя.
 func (s *APIServer) handleDeleteAvatar(w http.ResponseWriter, r *http.Request) {
-	userID := r.PathValue("userId")
-
-	// Сначала получаем текущий URL аватара из БД
-	user, err := s.UserStore.GetByID(userID)
+	userID, err := getInt64UserID(r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusNotFound)
+		RespondWithError(w, http.StatusBadRequest, "Bad Request: ID пользователя должен быть числом")
 		return
 	}
 
-	// Если аватар есть, удаляем его из MinIO
+	user, err := s.UserStore.GetByID(userID)
+	if err != nil {
+		RespondWithError(w, http.StatusNotFound, err.Error())
+		return
+	}
+
 	if user.AvatarURL != nil && *user.AvatarURL != "" {
 		avatarURL, err := url.Parse(*user.AvatarURL)
 		if err == nil {
 			objectName := path.Base(avatarURL.Path)
 			bucketName := os.Getenv("MINIO_BUCKET_NAME")
-
 			err = s.MinioClient.RemoveObject(r.Context(), bucketName, objectName, minio.RemoveObjectOptions{})
 			if err != nil {
-				log.Printf("Ошибка удаления объекта из MinIO для %s: %v", userID, err)
-				// Не возвращаем ошибку клиенту, т.к. главное - очистить ссылку в БД
+				log.Printf("Ошибка удаления объекта из MinIO для %d: %v", userID, err)
 			}
 		}
 	}
 
-	// Удаляем ссылку на аватар в БД
 	if err := s.UserStore.DeleteAvatar(userID); err != nil {
-		log.Printf("Ошибка удаления аватара из БД для %s: %v", userID, err)
-		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		log.Printf("Ошибка удаления аватара из БД для %d: %v", userID, err)
+		RespondWithError(w, http.StatusInternalServerError, "Internal Server Error")
 		return
 	}
 
