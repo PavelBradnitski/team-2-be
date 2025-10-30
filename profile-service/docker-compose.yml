@@ -1,0 +1,58 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    # Теперь app зависит от db и minio
+    depends_on:
+      db:
+        condition: service_healthy # Ждать, пока сервис db станет "здоровым"
+      minio:
+        condition: service_healthy # Ждать, пока сервис minio станет "здоровым"
+
+  db:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: it-camp-2025-team-2
+      POSTGRES_PASSWORD: Rq67Wg9hjbz8rSLb
+      POSTGRES_DB: it_camp_2025_team_2_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U it-camp-2025-team-2 -d it_camp_2025_team_2_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # СЕРВИС MINIO
+  minio:
+    # Используем официальный образ MinIO
+    image: minio/minio
+    restart: always
+    # Логин и пароль для доступа к MinIO
+    environment:
+      MINIO_ROOT_USER: AKIAVPBAXI6YH2LBXAMU
+      MINIO_ROOT_PASSWORD: yvA4sGc46Yzv4h+0maV7UBMOP2k+Ii9hGq7O6+oS
+    ports:
+      # Порт для API
+      - "9000:9000"
+      # Порт для веб-консоли
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    # Команда для запуска сервера MinIO и веб-консоли
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 2s
+      retries: 5
+
+volumes:
+  postgres_data:
+  minio_data:
