@@ -2,26 +2,23 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"log"
+
 	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
-	"time"
+
+	"log/slog"
 
 	"github.com/gin-gonic/gin"
-	"github.com/golang-migrate/migrate/v4"
-	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
-	_ "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/docs"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/config"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/handler"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/service"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/pkg/config"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/pkg/logger"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/pkg/migrations"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/pkg/postgres"
+	"go.uber.org/fx"
+	"go.uber.org/fx/fxevent"
 )
 
 // @title Interaction Service API
@@ -45,73 +42,76 @@ import (
 // @name Authorization
 // @description JWT authorization token. Example: "Bearer {token}"
 func main() {
-	cfg, err := config.LoadConfig()
-	if err != nil {
-		log.Fatalf("Ошибка при загрузке конфигурации: %v", err)
+	app := fx.New(
+		// --- Провайдеры (Provide) ---
+		fx.Provide(
+			// Базовые компоненты
+			config.LoadConfig,
+			func(cfg *config.Config) *slog.Logger {
+				return logger.New(cfg.Env)
+			},
+			func(cfg *config.Config) config.PostgresConfig {
+				return cfg.Postgres
+			},
+			func(cfg *config.Config) string {
+				return cfg.JWTSecret
+			},
+
+			// Компоненты инфраструктуры
+			postgres.NewPostgresDB,
+
+			// Слой данных
+			func(db *pgxpool.Pool, log *slog.Logger) repository.InteractionRepository {
+				return repository.NewPostgresRepository(db, log)
+			},
+
+			// Слой бизнес-логики
+			service.NewInteractionService,
+
+			// Слой API (хендлеры и роутер)
+			handler.NewHandler,
+			handler.NewRouter,
+		),
+
+		// --- Логирование самого FX ---
+		fx.WithLogger(func(log *slog.Logger) fxevent.Logger {
+			return &fxevent.SlogLogger{Logger: log}
+		}),
+
+		// --- Потребители (Invoke) ---
+		fx.Invoke(invokeMigrations),
+		fx.Invoke(runServer),
+	)
+
+	app.Run()
+}
+
+func invokeMigrations(log *slog.Logger, cfg config.PostgresConfig) {
+	if err := migrations.Apply(log, cfg); err != nil {
+		log.Error("Ошибка применения миграций", slog.Any("error", err))
+		panic(err)
 	}
+}
 
-	runDBMigrations(cfg.Postgres)
-
-	dbPool, err := repository.NewDBPool(cfg.Postgres)
-	if err != nil {
-		log.Fatalf("Не удалось подключиться к базе данных: %v", err)
-	}
-	defer dbPool.Close()
-
-	repo := repository.NewPostgresRepository(dbPool)
-	svc := service.NewInteractionService(repo)
-	h := handler.NewHandler(svc, cfg.JWTSecret)
-
-	router := gin.Default()
-	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
-	h.RegisterRoutes(router)
-
+func runServer(lc fx.Lifecycle, router *gin.Engine, log *slog.Logger, cfg *config.Config) {
 	srv := &http.Server{
-		Addr:    ":" + cfg.AppPort,
+		Addr:    fmt.Sprintf(":%s", cfg.AppPort),
 		Handler: router,
 	}
 
-	go func() {
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("Ошибка запуска сервера: %s\n", err)
-		}
-	}()
-
-	log.Printf("Сервер запущен на порту %s", cfg.AppPort)
-
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	<-quit
-	log.Println("Сервер останавливается...")
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	if err := srv.Shutdown(ctx); err != nil {
-		log.Fatalf("Ошибка при остановке сервера: %v", err)
-	}
-
-	log.Println("Сервер успешно остановлен.")
-}
-
-// runDBMigrations выполняет миграции базы данных.
-func runDBMigrations(cfg config.PostgresConfig) {
-	dsn := fmt.Sprintf("pgx5://%s:%s@%s:%s/%s?sslmode=disable&x-migrations-table=interactions_schema_migrations",
-		cfg.User, cfg.Password, cfg.Host, cfg.Port, cfg.DBName)
-	migrationsPath := "file://migrations"
-
-	m, err := migrate.New(migrationsPath, dsn)
-	if err != nil {
-		log.Fatalf("Ошибка при инициализации миграций: %v", err)
-	}
-
-	if err := m.Up(); err != nil {
-		if errors.Is(err, migrate.ErrNoChange) {
-			log.Println("Миграции не требуются. База данных в актуальном состоянии.")
-		} else {
-			log.Fatalf("Ошибка при применении миграций: %v", err)
-		}
-	} else {
-		log.Println("Миграции успешно применены.")
-	}
+	lc.Append(fx.Hook{
+		OnStart: func(ctx context.Context) error {
+			log.Info("Сервер запускается", slog.String("port", cfg.AppPort))
+			go func() {
+				if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+					log.Error("Не удалось запустить сервер", slog.Any("error", err))
+				}
+			}()
+			return nil
+		},
+		OnStop: func(ctx context.Context) error {
+			log.Info("Сервер останавливается")
+			return srv.Shutdown(ctx)
+		},
+	})
 }

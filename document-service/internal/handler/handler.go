@@ -3,34 +3,38 @@ package handler
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/dto"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/service"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 // Handler инкапсулирует логику обработки HTTP-запросов.
 type Handler struct {
 	service   *service.DocumentService
 	jwtSecret string
+	logger    *slog.Logger
 }
 
-// NewHandler теперь принимает секрет
-func NewHandler(s *service.DocumentService, jwtSecret string) *Handler {
+// NewHandler
+func NewHandler(s *service.DocumentService, jwtSecret string, logger *slog.Logger) *Handler {
 	return &Handler{
 		service:   s,
 		jwtSecret: jwtSecret,
+		logger:    logger,
 	}
 }
 
 // RegisterRoutes регистрирует все маршруты для сервиса документов.
 func (h *Handler) RegisterRoutes(router *gin.Engine) {
+	router.Use(h.loggingMiddleware())
 	api := router.Group("/api")
 	{
 		authorized := api.Group("/")
@@ -46,6 +50,31 @@ func (h *Handler) RegisterRoutes(router *gin.Engine) {
 				docs.DELETE("/:id", h.deleteDocument)
 			}
 		}
+	}
+}
+
+func (h *Handler) loggingMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		start := time.Now()
+		requestID := uuid.NewString()
+
+		reqLogger := h.logger.With(
+			slog.String("request_id", requestID),
+			slog.String("method", c.Request.Method),
+			slog.String("path", c.Request.URL.Path),
+		)
+
+		reqLogger.Info("request started")
+
+		c.Set("logger", reqLogger)
+
+		c.Next()
+
+		latency := time.Since(start)
+		reqLogger.Info("request completed",
+			slog.Int("status", c.Writer.Status()),
+			slog.Duration("latency", latency),
+		)
 	}
 }
 
@@ -76,20 +105,25 @@ func getUserClaims(c *gin.Context) (userID int64, userRole string, exists bool) 
 // @Failure 500 {object} dto.ErrorResponse
 // @Router /documents [post]
 func (h *Handler) createDocument(c *gin.Context) {
+	logger := c.MustGet("logger").(*slog.Logger)
+
 	var input dto.CreateDocumentInput
 	dataString := c.PostForm("data")
 	if err := json.Unmarshal([]byte(dataString), &input); err != nil {
+		logger.Warn("failed to unmarshal form data", slog.Any("error", err))
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid JSON in 'data' form field: " + err.Error()})
 		return
 	}
 
 	fileHeader, err := c.FormFile("file")
 	if err != nil {
+		logger.Warn("form file is missing", slog.Any("error", err))
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "File 'file' is missing: " + err.Error()})
 		return
 	}
 	file, err := fileHeader.Open()
 	if err != nil {
+		logger.Error("failed to open uploaded file", slog.Any("error", err))
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to open uploaded file"})
 		return
 	}
@@ -97,38 +131,54 @@ func (h *Handler) createDocument(c *gin.Context) {
 
 	authorID, _, exists := getUserClaims(c)
 	if !exists {
+		logger.Warn("invalid user claims in token")
 		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
 
+	logger = logger.With(slog.Int64("user_id", authorID))
+
 	docID, err := h.service.CreateDocument(c.Request.Context(), input, authorID, fileHeader.Filename, file)
 	if err != nil {
-		log.Printf("Error creating document: %v", err)
+		logger.Error("failed to create document", slog.Any("error", err))
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to create document"})
 		return
 	}
+
+	logger.Info("document created successfully", slog.Int64("doc_id", docID))
 
 	c.JSON(http.StatusCreated, dto.CreateResponse{ID: docID})
 }
 
 func (h *Handler) getDocumentByID(c *gin.Context) {
+	logger := c.MustGet("logger").(*slog.Logger)
+
 	idParam := c.Param("id")
 	docID, err := strconv.ParseInt(idParam, 10, 64)
 	if err != nil {
+		logger.Warn("invalid document ID format", slog.String("id", idParam), slog.Any("error", err))
 		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid document ID"})
 		return
 	}
+	logger = logger.With(slog.Int64("doc_id", docID))
+
 	userID, _, exists := getUserClaims(c)
 	if !exists {
+		logger.Warn("invalid user claims in token")
 		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
+	logger = logger.With(slog.Int64("user_id", userID))
+
 	response, err := h.service.GetDocumentDetails(c.Request.Context(), docID, userID)
 	if err != nil {
-		log.Printf("Failed to retrieve documents: %v\n", err)
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve documents"})
+		logger.Error("failed to retrieve document details", slog.Any("error", err))
+		// TODO: Добавить обработку конкретных ошибок, как в других методах (404, 403)
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve document"})
 		return
 	}
+
+	logger.Info("document details retrieved successfully")
 	c.JSON(http.StatusOK, response)
 }
 
@@ -144,32 +194,33 @@ func (h *Handler) getDocumentByID(c *gin.Context) {
 // @Failure 500 {object} dto.ErrorResponse
 // @Router /documents [get]
 func (h *Handler) listDocuments(c *gin.Context) {
-	// Получаем userID и userRole из токена
+	logger := c.MustGet("logger").(*slog.Logger)
 	userID, userRole, exists := getUserClaims(c)
 	if !exists {
+		logger.Warn("invalid user claims in token")
 		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
+	logger = logger.With(slog.Int64("user_id", userID), slog.String("user_role", userRole))
 
 	searchTerm := c.Query("search")
 	sortBy := c.Query("sort_by")
 	sortOrder := c.Query("sort_order")
-
-	params := service.ListDocumentsParams{
-		SortBy:    sortBy,
-		SortOrder: sortOrder,
-	}
+	params := dto.ListDocumentsParams{SortBy: sortBy, SortOrder: sortOrder}
 	if searchTerm != "" {
 		params.SearchTerm = &searchTerm
 	}
 
+	logger.Debug("listing documents with params", slog.Any("params", params))
+
 	documents, err := h.service.ListDocuments(c.Request.Context(), params, userID, userRole)
 	if err != nil {
-		log.Printf("Error listing documents: %v", err)
+		logger.Error("failed to list documents", slog.Any("error", err))
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve documents"})
 		return
 	}
 
+	logger.Info("documents listed successfully", slog.Int("count", len(documents)))
 	c.JSON(http.StatusOK, documents)
 }
 
@@ -186,46 +237,50 @@ func (h *Handler) listDocuments(c *gin.Context) {
 // @Failure 500 {object} dto.ErrorResponse
 // @Router /documents/{id} [put]
 func (h *Handler) updateDocument(c *gin.Context) {
-	idParam := c.Param("id")
-	id, err := strconv.ParseInt(idParam, 10, 64)
+	logger := c.MustGet("logger").(*slog.Logger)
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid document ID"})
+		logger.Warn("invalid document ID format", slog.String("id", c.Param("id")), slog.Any("error", err))
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid document ID"})
 		return
 	}
+	logger = logger.With(slog.Int64("doc_id", id))
 
 	var input dto.UpdateDocumentInput
 	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	// todo: check if roles in input.VisibleTo exist
-	if validate := validateRoles(input.VisibleTo); !validate.IsValid {
-		c.JSON(http.StatusBadRequest, gin.H{"error": validate.Message})
+		logger.Warn("failed to bind JSON for update", slog.Any("error", err))
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
 		return
 	}
 
 	userID, userRole, exists := getUserClaims(c)
 	if !exists {
+		logger.Warn("invalid user claims in token")
 		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
+
+	logger = logger.With(slog.Int64("user_id", userID))
 
 	err = h.service.UpdateDocument(c.Request.Context(), id, userID, userRole, input)
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrDocumentNotFound):
+			logger.Warn("document not found for update", slog.Any("error", err))
 			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: err.Error()})
 		case errors.Is(err, service.ErrForbidden):
+			logger.Warn("access denied for update", slog.Any("error", err))
 			c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: err.Error()})
 		default:
-			log.Printf("Error updating document: %v", err)
+			logger.Error("failed to update document", slog.Any("error", err))
 			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to update document"})
 		}
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Document updated successfully"})
+	logger.Info("document updated successfully")
+
+	c.JSON(http.StatusOK, dto.SuccessResponse{Message: "Document updated successfully"})
 }
 
 // @Summary Partially update a document
@@ -241,46 +296,50 @@ func (h *Handler) updateDocument(c *gin.Context) {
 // @Failure 500 {object} dto.ErrorResponse
 // @Router /documents/{id} [patch]
 func (h *Handler) patchDocument(c *gin.Context) {
+	logger := c.MustGet("logger").(*slog.Logger)
 	idParam := c.Param("id")
 	id, err := strconv.ParseInt(idParam, 10, 64)
 	if err != nil {
+		logger.Warn("invalid document ID format", slog.String("id", c.Param("id")), slog.Any("error", err))
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid document ID"})
 		return
 	}
 
+	logger = logger.With(slog.Int64("doc_id", id))
+
 	var input dto.PatchDocumentInput
 	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	// todo: check if roles in input.VisibleTo exist
-	if validate := validateRoles(*input.VisibleTo); !validate.IsValid {
-		c.JSON(http.StatusBadRequest, gin.H{"error": validate.Message})
+		logger.Warn("failed to bind JSON for patch", slog.Any("error", err))
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
 		return
 	}
 
 	userID, userRole, exists := getUserClaims(c)
 	if !exists {
+		logger.Warn("invalid user claims in token")
 		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
+	logger = logger.With(slog.Int64("user_id", userID))
 
 	err = h.service.PatchDocument(c.Request.Context(), id, userID, userRole, input)
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrDocumentNotFound):
+			logger.Warn("document not found for patch", slog.Any("error", err))
 			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: err.Error()})
 		case errors.Is(err, service.ErrForbidden):
+			logger.Warn("access denied for patch", slog.Any("error", err))
 			c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: err.Error()})
 		default:
-			log.Printf("Error patching document: %v", err)
+			logger.Error("failed to patch document", slog.Any("error", err))
 			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to patch document"})
 		}
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Document patched successfully"})
+	logger.Info("document patched successfully")
+	c.JSON(http.StatusOK, dto.SuccessResponse{Message: "Document patched successfully"})
 }
 
 // @Summary Delete a document
@@ -294,54 +353,39 @@ func (h *Handler) patchDocument(c *gin.Context) {
 // @Failure 500 {object} dto.ErrorResponse
 // @Router /documents/{id} [delete]
 func (h *Handler) deleteDocument(c *gin.Context) {
+	logger := c.MustGet("logger").(*slog.Logger)
 	idParam := c.Param("id")
 	id, err := strconv.ParseInt(idParam, 10, 64)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid document ID"})
+		logger.Warn("invalid document ID format", slog.String("id", c.Param("id")), slog.Any("error", err))
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid document ID"})
 		return
 	}
 
 	userID, userRole, exists := getUserClaims(c)
 	if !exists {
+		logger.Warn("invalid user claims in token")
 		c.JSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
 		return
 	}
+	logger = logger.With(slog.Int64("user_id", userID))
 
 	err = h.service.DeleteDocument(c.Request.Context(), id, userID, userRole)
 	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrDocumentNotFound):
+			logger.Warn("document not found for deletion", slog.Any("error", err))
 			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: err.Error()})
 		case errors.Is(err, service.ErrForbidden):
+			logger.Warn("access denied for deletion", slog.Any("error", err))
 			c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: err.Error()})
 		default:
-			log.Printf("Error deleting document: %v", err)
+			logger.Error("failed to delete document", slog.Any("error", err))
 			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to delete document"})
 		}
 		return
 	}
 
+	logger.Info("document deleted successfully")
 	c.Status(http.StatusNoContent)
-}
-
-func validateRoles(roles []string) (result struct {
-	IsValid bool
-	Message string
-}) {
-	// Заглушка: переписать на реальный вызов user-service для проверки ролей
-	validRoles := map[string]bool{
-		"admin":      true,
-		"hr":         true,
-		"manager":    true,
-		"specialist": true,
-	}
-	for _, role := range roles {
-		if !validRoles[role] {
-			result.IsValid = false
-			result.Message = fmt.Sprintf("Invalid role: %s", role)
-			return
-		}
-	}
-	result.IsValid = true
-	return
 }

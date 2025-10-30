@@ -78,3 +78,9 @@ type DocumentListItemResponse struct {
 	Comments            int         `json:"comments"`
 	ViewedByCurrentUser bool        `json:"viewedByCurrentUser"`
 }
+
+type ListDocumentsParams struct {
+	SearchTerm *string
+	SortBy     string
+	SortOrder  string
+}

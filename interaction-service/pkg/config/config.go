@@ -19,6 +19,7 @@ type PostgresConfig struct {
 
 // Config хранит всю конфигурацию приложения.
 type Config struct {
+	Env       string
 	AppPort   string
 	JWTSecret string
 	Postgres  PostgresConfig
@@ -32,6 +33,7 @@ func LoadConfig() (*Config, error) {
 	}
 
 	cfg := &Config{
+		Env:       os.Getenv("ENV_MODE"),
 		AppPort:   os.Getenv("INTERACTION_SERVICE_PORT"),
 		JWTSecret: os.Getenv("JWT_SECRET"),
 		Postgres: PostgresConfig{
