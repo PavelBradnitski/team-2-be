@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/clients"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/handler"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
@@ -58,6 +59,14 @@ func main() {
 				fx.ResultTags(`name:"jwtSecret"`), // Имя совпадает с тегом в AuthServiceParams
 			),
 		),
+		fx.Provide(
+			fx.Annotate(
+				func(cfg *config.Config) string {
+					return cfg.App.ProfileServiceURL
+				},
+				fx.ResultTags(`name:"baseURL"`),
+			),
+		),
 		// Подключение к БД
 		fx.Provide(postgres.NewPostgresDB),
 
@@ -67,6 +76,7 @@ func main() {
 		}),
 
 		// Сервисы
+		fx.Provide(clients.NewProfileServiceClient),
 		fx.Provide(service.NewAuthService),
 		fx.Provide(service.NewNotificationService),
 		fx.Provide(service.NewUserService),
