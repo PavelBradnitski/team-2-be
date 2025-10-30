@@ -20,7 +20,20 @@ type createProfileRequest struct {
 }
 
 type createProfileResponse struct {
-	ID string `json:"id"`
+	ID int64 `json:"id"`
+}
+
+// ProfileInfo - структура для одного профиля в ответе от сервиса.
+type ProfileInfo struct {
+	ID        int64   `json:"id"`
+	FirstName string  `json:"first_name"`
+	LastName  string  `json:"last_name"`
+	AvatarURL *string `json:"avatar_url,omitempty"`
+}
+
+// GetProfilesRequest - тело запроса для получения нескольких профилей.
+type GetProfilesRequest struct {
+	IDs []int64 `json:"ids"`
 }
 
 type ProfileServiceParams struct {
@@ -48,7 +61,7 @@ func NewProfileServiceClient(params ProfileServiceParams) *ProfileServiceClient 
 	}
 }
 
-func (c *ProfileServiceClient) CreateProfile(ctx context.Context, firstName, lastName, authToken string) (string, error) {
+func (c *ProfileServiceClient) CreateProfile(ctx context.Context, firstName, lastName, authToken string) (int64, error) {
 	log := c.log.With(slog.String("service", "profile-service"), slog.String("method", "CreateProfile"))
 
 	log.Info("Отправка запроса на создание профиля")
@@ -59,14 +72,14 @@ func (c *ProfileServiceClient) CreateProfile(ctx context.Context, firstName, las
 	jsonData, err := json.Marshal(reqBody)
 	if err != nil {
 		log.Error("Ошибка маршалинга запроса", slog.Any("error", err))
-		return "", fmt.Errorf("ошибка маршалинга запроса к profile-service: %w", err)
+		return 0, fmt.Errorf("ошибка маршалинга запроса к profile-service: %w", err)
 	}
 
 	url := c.baseURL + "/api/v1/profile"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewBuffer(jsonData))
 	if err != nil {
 		log.Error("Ошибка создания HTTP-запроса", slog.Any("error", err))
-		return "", fmt.Errorf("ошибка создания запроса к profile-service: %w", err)
+		return 0, fmt.Errorf("ошибка создания запроса к profile-service: %w", err)
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -75,7 +88,7 @@ func (c *ProfileServiceClient) CreateProfile(ctx context.Context, firstName, las
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		log.Error("Ошибка выполнения HTTP-запроса", slog.Any("error", err))
-		return "", fmt.Errorf("ошибка при вызове profile-service: %w", err)
+		return 0, fmt.Errorf("ошибка при вызове profile-service: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -86,33 +99,33 @@ func (c *ProfileServiceClient) CreateProfile(ctx context.Context, firstName, las
 				slog.Int("status_code", resp.StatusCode),
 				slog.Any("read_error", readErr),
 			)
-			return "", fmt.Errorf("profile-service ответил с ошибкой: статус %d", resp.StatusCode)
+			return 0, fmt.Errorf("profile-service ответил с ошибкой: статус %d", resp.StatusCode)
 		}
 
 		log.Warn("profile-service ответил с неожиданным статусом",
 			slog.Int("status_code", resp.StatusCode),
 			slog.String("response_body", string(bodyBytes)),
 		)
-		return "", fmt.Errorf("profile-service ответил с ошибкой: статус %d", resp.StatusCode)
+		return 0, fmt.Errorf("profile-service ответил с ошибкой: статус %d", resp.StatusCode)
 	}
 
 	var respBody createProfileResponse
 	if err := json.NewDecoder(resp.Body).Decode(&respBody); err != nil {
 		log.Error("Ошибка декодирования ответа", slog.Any("error", err))
-		return "", fmt.Errorf("ошибка декодирования ответа от profile-service: %w", err)
+		return 0, fmt.Errorf("ошибка декодирования ответа от profile-service: %w", err)
 	}
 
 	return respBody.ID, nil
 }
 
 // DeleteProfile отправляет запрос на удаление профиля в profile-service.
-func (c *ProfileServiceClient) DeleteProfile(ctx context.Context, profileID, authToken string) error {
-	log := c.log.With(slog.String("service", "profile-service"), slog.String("method", "DeleteProfile"), slog.String("profile_id", profileID))
+func (c *ProfileServiceClient) DeleteProfile(ctx context.Context, profileID int64, authToken string) error {
+	log := c.log.With(slog.String("service", "profile-service"), slog.String("method", "DeleteProfile"), slog.Int64("profile_id", profileID))
 
 	log.Info("Отправка запроса на удаление профиля (компенсация)")
 
 	// Формируем URL с ID профиля
-	url := fmt.Sprintf("%s/api/v1/profile/%s", c.baseURL, profileID)
+	url := fmt.Sprintf("%s/api/v1/profile/%d", c.baseURL, profileID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, url, nil)
 	if err != nil {
 		log.Error("Ошибка создания HTTP-запроса на удаление", slog.Any("error", err))
@@ -138,4 +151,60 @@ func (c *ProfileServiceClient) DeleteProfile(ctx context.Context, profileID, aut
 
 	log.Info("Профиль успешно удален (компенсация завершена)")
 	return nil
+}
+
+func (c *ProfileServiceClient) GetProfilesByIDs(ctx context.Context, profileIDs []int64, authToken string) (map[int64]ProfileInfo, error) {
+	log := c.log.With(slog.String("service", "profile-service"), slog.String("method", "GetProfilesByIDs"))
+
+	// Если список ID пуст, нет смысла делать запрос.
+	if len(profileIDs) == 0 {
+		return make(map[int64]ProfileInfo), nil
+	}
+
+	log.Info("Отправка запроса на получение профилей", slog.Int("count", len(profileIDs)))
+
+	reqBody := GetProfilesRequest{IDs: profileIDs}
+	jsonData, err := json.Marshal(reqBody)
+	if err != nil {
+		log.Error("Ошибка маршалинга запроса", slog.Any("error", err))
+		return nil, fmt.Errorf("ошибка маршалинга запроса к profile-service: %w", err)
+	}
+
+	url := c.baseURL + "/api/v1/profiles"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewBuffer(jsonData))
+	if err != nil {
+		log.Error("Ошибка создания HTTP-запроса", slog.Any("error", err))
+		return nil, fmt.Errorf("ошибка создания запроса к profile-service: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", authToken)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		log.Error("Ошибка выполнения HTTP-запроса", slog.Any("error", err))
+		return nil, fmt.Errorf("ошибка при вызове profile-service: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		log.Warn("profile-service ответил с ошибкой при получении профилей",
+			slog.Int("status_code", resp.StatusCode),
+			slog.String("response_body", string(bodyBytes)),
+		)
+		return nil, fmt.Errorf("profile-service ответил с ошибкой: статус %d", resp.StatusCode)
+	}
+
+	var profilesSlice []ProfileInfo
+	if err := json.NewDecoder(resp.Body).Decode(&profilesSlice); err != nil {
+		log.Error("Ошибка декодирования ответа", slog.Any("error", err))
+		return nil, fmt.Errorf("ошибка декодирования ответа от profile-service: %w", err)
+	}
+
+	profilesMap := make(map[int64]ProfileInfo, len(profilesSlice))
+	for _, p := range profilesSlice {
+		profilesMap[p.ID] = p
+	}
+
+	return profilesMap, nil
 }
