@@ -132,8 +132,19 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 		s.log.Error("Не удалось преобразовать id профиля из profile-service", slog.Any("error", err))
 	}
 	s.log.Info("Профиль успешно создан в profile-service",
-		slog.String("profile_id", profileIDStr),
 		slog.String("profile_id", profileIDStr))
+
+	defer func() {
+		if err != nil {
+			s.log.Warn("Произошла ошибка, запускается компенсация: удаление профиля", slog.String("profile_id", profileIDStr))
+			if compensationErr := s.profileClient.DeleteProfile(context.Background(), profileIDStr, authToken); compensationErr != nil {
+				s.log.Error("КРИТИЧЕСКАЯ ОШИБКА: Компенсация не удалась. Профиль может остаться 'осиротевшим'",
+					slog.String("profile_id", profileIDStr),
+					slog.Any("compensation_error", compensationErr),
+				)
+			}
+		}
+	}()
 
 	tx, err := s.repo.BeginTx(ctx)
 	if err != nil {
@@ -141,13 +152,10 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
 	defer tx.Rollback(ctx)
-	// TODO: добавить вызов profile-service с полями FirstName и LastName
 	now := time.Now()
 
 	user := &models.User{
 		ProfileId: profileID,
-		// FirstName: args.FirstName,
-		// LastName:  args.LastName,
 		Email:     args.Email,
 		Role:      roles.Role(args.Role),
 		Status:    models.StatusPendingConfirmation,
@@ -161,7 +169,6 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 			slog.String("email", user.Email),
 			slog.Any("error", err),
 		)
-		// TODO: Логика компенсации - удаление профиля
 		return nil, errors.New("не удалось создать пользователя")
 	}
 
@@ -181,7 +188,6 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 			slog.Int64("user_id", user.ID),
 			slog.Any("error", err),
 		)
-		// TODO: Логика компенсации - удаление профиля
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
 
@@ -190,12 +196,13 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 	// Отправляем email
 	err = s.notifyService.SendSetPasswordEmail(user.Email, token)
 	if err != nil {
-		s.log.Warn( // Используем Warn, т.к. ошибка не фатальная
+		s.log.Warn(
 			"Не удалось отправить письмо для установки пароля",
 			slog.String("email", user.Email),
 			slog.String("token", token),
 			slog.Any("error", err),
 		)
+		err = nil // это ошибка не требует отката в defer
 	}
 
 	return user, nil

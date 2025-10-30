@@ -98,7 +98,9 @@ func (s *AuthService) validatePassword(password string) bool {
 	}
 	hasDigit, _ := regexp.MatchString(`[0-9]`, password)
 	hasLetter, _ := regexp.MatchString(`[a-zA-Z]`, password)
-	return hasDigit && hasLetter
+	hasOnlyAllowedChars, _ := regexp.MatchString(`^[a-zA-Z0-9!"#$%&'()*+,-./:;<=>?@\[\\\]^_{|}~]+$`, password)
+
+	return hasDigit && hasLetter && hasOnlyAllowedChars
 }
 
 // ValidateSetPasswordToken проверяет токен и возвращает ID пользователя из него.
