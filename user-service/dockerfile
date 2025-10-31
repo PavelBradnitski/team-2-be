@@ -6,6 +6,8 @@ WORKDIR /app
 RUN apk add --no-cache git
 
 RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
+ARG CI_JOB_TOKEN
+RUN git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
 
 COPY user-service/go.mod user-service/go.sum ./
 
