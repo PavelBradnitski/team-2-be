@@ -20,6 +20,9 @@ test:user-service:
   tags:
     - shared
     - docker
+  before_script:
+    - apk update && apk add --no-cache git
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"  
   script:
     - echo "--- Testing user-service ---"
     - cd user-service
@@ -33,6 +36,9 @@ test:file-storage-service:
   tags:
     - shared
     - docker
+  before_script:
+    - apk update && apk add --no-cache git
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"    
   script:
     - echo "--- Testing file-storage-service ---"
     - cd file-storage-service
@@ -46,6 +52,9 @@ test:document-service:
   tags:
     - shared
     - docker
+  before_script:
+    - apk update && apk add --no-cache git
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"    
   script:
     - echo "--- Testing document-service ---"
     - cd document-service
