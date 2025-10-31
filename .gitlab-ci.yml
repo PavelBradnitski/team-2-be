@@ -75,13 +75,15 @@ test:document-service:
 
 build-and-push:user-service:
   stage: build-and-push
-  image: docker:27.0.2
+  image: golang:1.24-alpine
   services:
     - name: docker:dind
       command: ["--tls=false"]
   tags:
     - shared
     - docker
+  before_script:
+    - apk update && apk add --no-cache docker-cli  
   script:
     - echo "--- Preparing Go modules cache ---"
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
