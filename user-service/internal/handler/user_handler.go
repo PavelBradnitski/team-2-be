@@ -83,9 +83,8 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 	}
 	response := UserResponse{
 		ID:        user.ID,
-		ProfileId: user.ProfileId,
-		// FirstName: user.FirstName,
-		// LastName:  user.LastName,
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
 		Email:     user.Email,
 		Role:      string(user.Role),
 		Status:    string(user.Status),
@@ -160,10 +159,10 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 	responses := make([]UserResponse, 0, len(users))
 	for _, user := range users {
 		responses = append(responses, UserResponse{
-			ID:        user.ID,
-			ProfileId: user.ProfileId,
-			// FirstName: user.FirstName,
-			// LastName:  user.LastName,
+			ID: user.ID,
+			// ProfileId: user.ProfileId,
+			FirstName: user.FirstName,
+			LastName:  user.LastName,
 			Email:     user.Email,
 			Role:      string(user.Role),
 			Status:    string(user.Status),
@@ -239,10 +238,10 @@ func (h *UserHandler) UpdateUserRole(c *gin.Context) {
 	}
 
 	response := UserResponse{
-		ID:        user.ID,
-		ProfileId: user.ProfileId,
-		// FirstName: user.FirstName,
-		// LastName:  user.LastName,
+		ID: user.ID,
+		// ProfileId: user.ProfileId,
+		FirstName: user.FirstName,
+		LastName:  user.LastName,
 		Email:     user.Email,
 		Role:      string(user.Role),
 		Status:    string(user.Status),

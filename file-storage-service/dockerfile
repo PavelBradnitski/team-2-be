@@ -6,7 +6,7 @@ WORKDIR /app
 
 # Копируем go.mod/sum нашего сервиса
 COPY file-storage-service/go.mod file-storage-service/go.sum ./
-RUN go mod download
+RUN go mod tidy && go mod download
 
 # Копируем исходники нашего сервиса
 COPY file-storage-service/ ./

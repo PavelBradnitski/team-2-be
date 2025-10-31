@@ -2,11 +2,17 @@
 FROM golang:1.24-alpine AS builder
 WORKDIR /app
 
+RUN apk add --no-cache git
+
+RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
 # --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
 
 # Копируем go.mod/sum нашего сервиса
 COPY document-service/go.mod document-service/go.sum ./
-RUN go mod download
+# Скачиваем зависимости, используя Docker Build Secrets
+RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
+    git config --global credential.helper store && \
+    go mod download
 
 # Копируем исходники нашего сервиса
 COPY document-service/ ./
@@ -19,7 +25,9 @@ RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o document-server .
 # --- Финальный образ ---
 FROM scratch
 WORKDIR /app
+
 COPY --from=builder /app/document-server .
 COPY --from=builder /app/migrations ./migrations
+
 EXPOSE 8082
 CMD ["./document-server"]

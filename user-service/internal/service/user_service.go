@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/clients"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/contextkeys"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
 )
@@ -28,24 +30,27 @@ var isAlphaRegex = regexp.MustCompile(`^[\p{L}]+$`)
 
 // UserService содержит бизнес-логику для управления пользователями.
 type UserService struct {
-	log           *slog.Logger
 	repo          repository.UserRepository
 	authService   *AuthService
 	notifyService *NotificationService
+	profileClient *clients.ProfileServiceClient
+	log           *slog.Logger
 }
 
 // NewUserService создает новый экземпляр UserService.
 func NewUserService(
-	log *slog.Logger,
 	repo repository.UserRepository,
-	authService *AuthService,
-	notifyService *NotificationService,
+	authSvc *AuthService,
+	notifySvc *NotificationService,
+	profileClient *clients.ProfileServiceClient,
+	log *slog.Logger,
 ) *UserService {
 	return &UserService{
-		log:           log,
 		repo:          repo,
-		authService:   authService,
-		notifyService: notifyService,
+		authService:   authSvc,
+		notifyService: notifySvc,
+		profileClient: profileClient,
+		log:           log,
 	}
 }
 
@@ -110,18 +115,42 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 		return nil, fmt.Errorf("ошибка при проверке email: %w", err)
 	}
 
+	authToken, ok := ctx.Value(contextkeys.AuthTokenKey).(string)
+	if !ok || authToken == "" {
+		s.log.Error("Критическая ошибка: токен авторизации не найден в контексте")
+		return nil, errors.New("отсутствует токен авторизации")
+	}
+
+	profileID, err := s.profileClient.CreateProfile(ctx, args.FirstName, args.LastName, authToken)
+	if err != nil {
+		s.log.Error("Не удалось создать профиль в profile-service", slog.Any("error", err))
+		return nil, errors.New("внутренняя ошибка сервера: не удалось создать профиль")
+	}
+	s.log.Info("Профиль успешно создан в profile-service",
+		slog.Int64("profile_id", profileID))
+
+	defer func() {
+		if err != nil {
+			s.log.Warn("Произошла ошибка, запускается компенсация: удаление профиля", slog.Int64("profile_id", profileID))
+			if compensationErr := s.profileClient.DeleteProfile(context.Background(), profileID, authToken); compensationErr != nil {
+				s.log.Error("КРИТИЧЕСКАЯ ОШИБКА: Компенсация не удалась. Профиль может остаться 'осиротевшим'",
+					slog.Int64("profile_id", profileID),
+					slog.Any("compensation_error", compensationErr),
+				)
+			}
+		}
+	}()
+
 	tx, err := s.repo.BeginTx(ctx)
 	if err != nil {
 		s.log.Error("Ошибка начала транзакции", slog.Any("error", err))
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
 	defer tx.Rollback(ctx)
-	// TODO: добавить вызов profile-service с полями FirstName и LastName
 	now := time.Now()
+
 	user := &models.User{
-		ProfileId: 1, // заменить на реальное значение из profile-service
-		// FirstName: args.FirstName,
-		// LastName:  args.LastName,
+		ProfileId: profileID,
 		Email:     args.Email,
 		Role:      roles.Role(args.Role),
 		Status:    models.StatusPendingConfirmation,
@@ -162,12 +191,13 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 	// Отправляем email
 	err = s.notifyService.SendSetPasswordEmail(user.Email, token)
 	if err != nil {
-		s.log.Warn( // Используем Warn, т.к. ошибка не фатальная
+		s.log.Warn(
 			"Не удалось отправить письмо для установки пароля",
 			slog.String("email", user.Email),
 			slog.String("token", token),
 			slog.Any("error", err),
 		)
+		err = nil // это ошибка не требует отката в defer
 	}
 
 	return user, nil
@@ -188,8 +218,41 @@ func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilte
 		)
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
-	// TODO: добавить вызов profile-service для получения first+last name
-	return users, nil
+	profileIDs := make([]int64, 0, len(users))
+	for _, u := range users {
+		if u.ProfileId != 0 {
+			profileIDs = append(profileIDs, u.ProfileId)
+		}
+	}
+
+	// 3. Извлекаем токен из контекста
+	authToken, ok := ctx.Value(contextkeys.AuthTokenKey).(string)
+	if !ok || authToken == "" {
+		s.log.Error("Критическая ошибка: токен авторизации не найден в контексте")
+		return nil, errors.New("отсутствует токен авторизации")
+	}
+
+	// 4. Делаем ОДИН запрос к profile-service
+	profilesMap, err := s.profileClient.GetProfilesByIDs(ctx, profileIDs, authToken)
+	if err != nil {
+		s.log.Error("Не удалось получить данные из profile-service", slog.Any("error", err))
+		// В этом случае мы можем решить вернуть пользователей без имен, а не падать с ошибкой.
+		// Это делает наш сервис более устойчивым к недоступности profile-service.
+		// Просто логируем ошибку и возвращаем то, что есть.
+		return users, nil // Возвращаем неполные данные
+	}
+
+	enrichedUsers := make([]models.User, len(users))
+	for i, u := range users {
+		enrichedUser := u // Копируем пользователя
+		if profile, ok := profilesMap[u.ProfileId]; ok {
+			enrichedUser.FirstName = profile.FirstName
+			enrichedUser.LastName = profile.LastName
+		}
+		enrichedUsers[i] = enrichedUser
+	}
+
+	return enrichedUsers, nil
 }
 
 // UpdateUserRole обновляет роль для указанного пользователя.

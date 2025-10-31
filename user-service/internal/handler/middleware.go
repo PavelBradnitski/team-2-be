@@ -1,17 +1,14 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/contextkeys"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
-)
-
-const (
-	CtxUserID   = "userID"
-	CtxUserRole = "userRole"
 )
 
 // AuthMiddleware создает middleware для проверки JWT аутентификации.
@@ -36,8 +33,17 @@ func AuthMiddleware(authService *service.AuthService) gin.HandlerFunc {
 			return
 		}
 
-		c.Set(CtxUserID, claims.UserID)
-		c.Set(CtxUserRole, claims.Audience[0])
+		parentCtx := c.Request.Context()
+
+		ctxWithUser := context.WithValue(parentCtx, contextkeys.UserIDKey, claims.UserID)
+		ctxWithRole := context.WithValue(ctxWithUser, contextkeys.UserRoleKey, claims.Audience[0])
+		ctxWithToken := context.WithValue(ctxWithRole, contextkeys.AuthTokenKey, authHeader)
+
+		c.Request = c.Request.WithContext(ctxWithToken)
+
+		c.Set(string(contextkeys.UserIDKey), claims.UserID)
+		c.Set(string(contextkeys.UserRoleKey), claims.Audience[0])
+		c.Set(string(contextkeys.AuthTokenKey), authHeader)
 
 		c.Next()
 	}
@@ -46,7 +52,7 @@ func AuthMiddleware(authService *service.AuthService) gin.HandlerFunc {
 // RoleAuthMiddleware создает middleware для проверки роли пользователя.
 func RoleAuthMiddleware(allowedRoles ...roles.Role) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		userRole, exists := c.Get(CtxUserRole)
+		userRole, exists := c.Get(string(contextkeys.UserRoleKey))
 		if !exists {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "не удалось определить роль пользователя"})
 			return
