@@ -21,10 +21,8 @@ test:user-service:
     - shared
     - docker
   before_script:
-    - echo "INFO: Installing git..."
     - apk update && apk add --no-cache git
-    - echo "INFO: Configuring git for private repos..."
-    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"  
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
   script:
     - echo "--- Testing user-service ---"
     - cd user-service
@@ -35,12 +33,10 @@ test:user-service:
 test:file-storage-service:
   stage: test
   image: golang:1.24-alpine
-  tags:
-    - shared
-    - docker
+  tags: [shared, docker]
   before_script:
     - apk update && apk add --no-cache git
-    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"    
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
   script:
     - echo "--- Testing file-storage-service ---"
     - cd file-storage-service
@@ -51,12 +47,21 @@ test:file-storage-service:
 test:document-service:
   stage: test
   image: golang:1.24-alpine
-  tags:
-    - shared
-    - docker
+  tags: [shared, docker]
   before_script:
+    - C=":" 
+    - echo "--- STARTING BEFORE_SCRIPT ---"
+    - echo "Current user is$C $(whoami)" 
+    - echo "Current PATH is$C $PATH"
+    - echo "Attempting to install git..."
     - apk update && apk add --no-cache git
-    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"    
+    - echo "Apk command finished with exit code$C $?"
+    - echo "Checking for git again..."
+    - which git
+    - echo "Git check finished with exit code$C $?"
+    - echo "Configuring git for private repos..."
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
+    - echo "--- FINISHED BEFORE_SCRIPT ---"
   script:
     - echo "--- Testing document-service ---"
     - cd document-service
