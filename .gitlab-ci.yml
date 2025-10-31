@@ -93,9 +93,9 @@ build-and-push:user-service:
 
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - export DOCKER_BUILDKIT=1
-    - docker build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/user-service:latest" -f user-service/Dockerfile .
+    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/user-service:latest" -f user-service/Dockerfile --push .
 
-    - docker push --all-tags "$CI_REGISTRY_IMAGE/user-service"
+    #- docker push --all-tags "$CI_REGISTRY_IMAGE/user-service"
   only: [main]
 
 build-and-push:file-storage-service:
