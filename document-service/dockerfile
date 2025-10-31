@@ -8,17 +8,14 @@ RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
 
 COPY document-service/go.mod document-service/go.sum ./
 
-RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
-    git config --global credential.helper store && \
-    go mod tidy && \
-    go mod download
-
 COPY document-service/ ./
 
 COPY document-service/migrations ./migrations
 
-# Путь к main.go теперь относительный скопированных файлов
-RUN CGO_ENABLED=0 GOOS=linux go build -mod=readonly -a -installsuffix cgo -o document-server ./cmd/main.go
+RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
+    git config --global credential.helper store && \
+    go mod download && \
+    CGO_ENABLED=0 GOOS=linux go build -mod=readonly -a -installsuffix cgo -o document-server ./cmd/main.go 
 
 # --- Финальный образ ---
 FROM scratch

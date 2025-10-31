@@ -9,15 +9,14 @@ RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
 
 COPY user-service/go.mod user-service/go.sum ./
 
-RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
-    git config --global credential.helper store && \
-    go mod download
-
 COPY user-service/ ./
 
 COPY user-service/migrations ./migrations
 
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o auth-server ./cmd/
+RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
+    git config --global credential.helper store && \
+    go mod download && \
+    CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o auth-server ./cmd/
 
 
 # --- ЭТАП РЕЛИЗА (RELEASE) ---
