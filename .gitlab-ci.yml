@@ -83,20 +83,20 @@ build-and-push:user-service:
     - shared
     - docker
   script:
-    # --- НАЧАЛО ОТЛАДКИ ---
-  - echo "Step 1: Checking environment variables..."
-  - if [ -z "$CI_JOB_TOKEN" ]; then echo "ERROR: CI_JOB_TOKEN is empty!"; exit 1; fi
+  - C=":"
+  - echo "Step 1$C Checking environment variables..."
+  - if [ -z "$CI_JOB_TOKEN" ]; then echo "ERROR$C CI_JOB_TOKEN is empty!"; exit 1; fi
   - echo "CI_JOB_TOKEN is present."
 
-  - echo "Step 2: Creating credentials file..."
+  - echo "Step 2$C Creating credentials file..."
   - printf "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by" > ci_git_credentials
 
-  - echo "Step 3: Verifying file creation..."
-  - echo "Current directory is: $(pwd)"
+  - echo "Step 3$C Verifying file creation..."
+  - echo "Current directory is$C $(pwd)"
   - echo "Listing files in current directory:"
   - ls -la
   - echo "Content of ci_git_credentials file:"
-  - if [ -s ci_git_credentials ]; then cat ci_git_credentials; else echo "ERROR: ci_git_credentials is empty or does not exist!"; exit 1; fi
+  - if [ -s ci_git_credentials ]; then cat ci_git_credentials; else echo "ERROR$C ci_git_credentials is empty or does not exist!"; exit 1; fi
   - echo "File verification successful."
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - docker build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/user-service:latest" -f user-service/Dockerfile .
