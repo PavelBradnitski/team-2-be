@@ -83,9 +83,16 @@ build-and-push:user-service:
     - shared
     - docker
   script:
-    - printf "https://gitlab-ci-token:${GITLAB_ACCESS_TOKEN}@gitlab.ihub-2pmgames.by" > ci_git_credentials
+    - echo "--- Preparing Go modules cache ---"
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
+    - cd user-service
+    - go mod vendor
+    - cd ..
+
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
+
     - docker build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/user-service:latest" -f user-service/Dockerfile .
+
     - docker push --all-tags "$CI_REGISTRY_IMAGE/user-service"
   only: [main]
 
