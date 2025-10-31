@@ -11,14 +11,13 @@ COPY user-service/go.mod user-service/go.sum ./
 
 RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
     git config --global credential.helper store && \
-    go mod tidy && \
     go mod download
 
 COPY user-service/ ./
 
 COPY user-service/migrations ./migrations
 
-RUN CGO_ENABLED=0 GOOS=linux go build -mod=readonly -a -installsuffix cgo -o auth-server ./cmd/
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o auth-server ./cmd/
 
 
 # --- ЭТАП РЕЛИЗА (RELEASE) ---
