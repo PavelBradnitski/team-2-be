@@ -1,24 +1,19 @@
 stages:
   - test
-  - build
-  - push
+  - build-and-push
 
 variables:
-  PROJECT_NAME: be-app
-  DOCKER_IMAGE: $CI_REGISTRY_IMAGE/$PROJECT_NAME
-  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
-
   CGO_ENABLED: "0"
   GOOS: "linux"
   GOARCH: "amd64"
-
   DOCKER_HOST: tcp://docker:2375
   DOCKER_DRIVER: overlay2
   DOCKER_TLS_CERTDIR: ""
 
+# ===================================================================
 # --- Test Stage ---
+# ===================================================================
 
-# Задача для user-service
 test:user-service:
   stage: test
   image: golang:1.24-alpine
@@ -30,11 +25,8 @@ test:user-service:
     - cd user-service
     - go mod download
     - go test ./... -v
-  only:
-    - merge_requests
-    - main
+  only: [merge_requests, main]
 
-# Задача для file-storage-service
 test:file-storage-service:
   stage: test
   image: golang:1.24-alpine
@@ -46,9 +38,8 @@ test:file-storage-service:
     - cd file-storage-service
     - go mod download
     - go test ./... -v
-  only:
-    - merge_requests
-    - main
+  only: [merge_requests, main]
+
 test:document-service:
   stage: test
   image: golang:1.24-alpine
@@ -60,62 +51,14 @@ test:document-service:
     - cd document-service
     - go mod download
     - go test ./... -v
-  only:
-    - merge_requests
-    - main
+  only: [merge_requests, main]
 
-# --- Build Stage ---   
+# ===================================================================
+# --- Build And Push Stage ---
+# ===================================================================
 
-build:user-service:
-  stage: build
-  image: docker:27.0.2
-  services:
-    - name: docker:dind
-      command: ["--tls=false"]
-  tags:
-    - shared
-    - docker
-  script:
-    - docker info
-    - docker build -t $CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA -f user-service/Dockerfile .
-  only:
-    - main
-
-build:file-storage-service:
-  stage: build
-  image: docker:27.0.2
-  services:
-    - name: docker:dind
-      command: ["--tls=false"]
-  tags:
-    - shared
-    - docker
-  script:
-    - docker info
-    - docker build -t $CI_REGISTRY_IMAGE/file-storage-service:$CI_COMMIT_SHORT_SHA -f file-storage-service/Dockerfile .
-  only:
-    - main
-
-build:document-service:
-  stage: build
-  image: docker:27.0.2
-  services:
-    - name: docker:dind
-      command: ["--tls=false"]
-  tags:
-    - shared
-    - docker
-  script:
-    - echo "--- Building document-service ---"
-    - docker info
-    - docker build -t $CI_REGISTRY_IMAGE/document-service:$CI_COMMIT_SHORT_SHA -f document-service/Dockerfile .
-  only:
-    - main
-
-# --- Push Stage ---
-
-push:user-service:
-  stage: push
+build-and-push:user-service:
+  stage: build-and-push
   image: docker:27.0.2
   services:
     - name: docker:dind
@@ -125,14 +68,12 @@ push:user-service:
     - docker
   script:
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
-    - docker tag $CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA $CI_REGISTRY_IMAGE/user-service:latest
-    - docker push $CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA
-    - docker push $CI_REGISTRY_IMAGE/user-service:latest
-  only:
-    - main
+    - docker build -t "$CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/user-service:latest" -f user-service/Dockerfile .
+    - docker push --all-tags "$CI_REGISTRY_IMAGE/user-service"
+  only: [main]
 
-push:file-storage-service:
-  stage: push
+build-and-push:file-storage-service:
+  stage: build-and-push
   image: docker:27.0.2
   services:
     - name: docker:dind
@@ -142,14 +83,12 @@ push:file-storage-service:
     - docker
   script:
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
-    - docker tag $CI_REGISTRY_IMAGE/file-storage-service:$CI_COMMIT_SHORT_SHA $CI_REGISTRY_IMAGE/file-storage-service:latest
-    - docker push $CI_REGISTRY_IMAGE/file-storage-service:$CI_COMMIT_SHORT_SHA
-    - docker push $CI_REGISTRY_IMAGE/file-storage-service:latest
-  only:
-    - main    
+    - docker build -t "$CI_REGISTRY_IMAGE/file-storage-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/file-storage-service:latest" -f file-storage-service/Dockerfile .
+    - docker push --all-tags "$CI_REGISTRY_IMAGE/file-storage-service"
+  only: [main]
 
-push:document-service:
-  stage: push
+build-and-push:document-service:
+  stage: build-and-push
   image: docker:27.0.2
   services:
     - name: docker:dind
@@ -158,10 +97,7 @@ push:document-service:
     - shared
     - docker
   script:
-    - echo "--- Pushing document-service ---"
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
-    - docker tag $CI_REGISTRY_IMAGE/document-service:$CI_COMMIT_SHORT_SHA $CI_REGISTRY_IMAGE/document-service:latest
-    - docker push $CI_REGISTRY_IMAGE/document-service:$CI_COMMIT_SHORT_SHA
-    - docker push $CI_REGISTRY_IMAGE/document-service:latest
-  only:
-    - main
+    - docker build -t "$CI_REGISTRY_IMAGE/document-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/document-service:latest" -f document-service/Dockerfile .
+    - docker push --all-tags "$CI_REGISTRY_IMAGE/document-service"
+  only: [main]
