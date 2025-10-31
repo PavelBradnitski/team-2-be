@@ -85,6 +85,7 @@ build-and-push:user-service:
   before_script:
     - apk update && apk add --no-cache docker git
   script:
+    - printf "https://gitlab-ci-token:${GITLAB_ACCESS_TOKEN}@gitlab.ihub-2pmgames.by" > ci_git_credentials
     - echo "--- Preparing Go modules cache ---"
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
     - cd user-service
