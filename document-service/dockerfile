@@ -5,15 +5,13 @@ WORKDIR /app
 RUN apk add --no-cache git
 
 RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
-# --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
+
+COPY document-service/go.mod document-service/go.sum ./
+
 ARG CI_JOB_TOKEN
 RUN git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by" && \
     go mod download
-# Копируем go.mod/sum нашего сервиса
-COPY document-service/go.mod document-service/go.sum ./
-
-
-# Копируем исходники нашего сервиса
+    
 COPY document-service/ ./
 
 COPY document-service/migrations ./migrations
