@@ -10,10 +10,8 @@ ARG CI_JOB_TOKEN
 RUN git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
 # Копируем go.mod/sum нашего сервиса
 COPY document-service/go.mod document-service/go.sum ./
-# Скачиваем зависимости, используя Docker Build Secrets
-RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
-    git config --global credential.helper store && \
-    go mod download
+
+RUN go mod tidy && go mod download
 
 # Копируем исходники нашего сервиса
 COPY document-service/ ./

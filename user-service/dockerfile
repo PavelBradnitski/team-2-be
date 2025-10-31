@@ -11,10 +11,7 @@ RUN git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub
 
 COPY user-service/go.mod user-service/go.sum ./
 
-# 4. Скачиваем зависимости, используя Docker Build Secrets
-RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
-    git config --global credential.helper store && \
-    go mod download
+RUN go mod tidy && go mod download
 
 COPY user-service/ ./
 
