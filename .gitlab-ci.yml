@@ -21,7 +21,9 @@ test:user-service:
     - shared
     - docker
   before_script:
+    - echo "INFO: Installing git..."
     - apk update && apk add --no-cache git
+    - echo "INFO: Configuring git for private repos..."
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"  
   script:
     - echo "--- Testing user-service ---"
