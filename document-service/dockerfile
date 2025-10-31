@@ -8,10 +8,11 @@ RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
 
 COPY document-service/go.mod document-service/go.sum ./
 
-ARG CI_JOB_TOKEN
-RUN git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by" && \
+RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
+    git config --global credential.helper store && \
+    go mod tidy && \
     go mod download
-    
+
 COPY document-service/ ./
 
 COPY document-service/migrations ./migrations
