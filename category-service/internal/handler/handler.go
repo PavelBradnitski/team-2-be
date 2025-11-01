@@ -2,9 +2,11 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/internal/dto"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/internal/repository"
@@ -111,17 +113,48 @@ func (h *Handler) createCategory(c *gin.Context) {
 	c.JSON(http.StatusCreated, dto.CreateResponse{ID: id})
 }
 
-// @Summary List all categories
-// @Security BearerAuth
+// @Summary List categories
+// @Description Get a list of all categories, or specific categories by comma-separated IDs.
 // @Tags categories
 // @Produce json
+// @Param ids query string false "Comma-separated list of category IDs to fetch (e.g., 1,2,3)"
+// @Security BearerAuth
 // @Success 200 {array} models.Category
-// @Failure 500 {object} dto.ErrorResponse
+// @Failure 400 {object} dto.ErrorResponse "Invalid IDs format"
+// @Failure 500 {object} dto.ErrorResponse "Internal server error"
 // @Router /categories [get]
 func (h *Handler) listCategories(c *gin.Context) {
+	// Проверяем, есть ли query-параметр 'ids'
+	idsQuery := c.Query("ids")
+
+	// СЦЕНАРИЙ 1: Запрос по конкретным ID
+	if idsQuery != "" {
+		strIDs := strings.Split(idsQuery, ",")
+		ids := make([]int64, 0, len(strIDs))
+
+		for _, strID := range strIDs {
+			id, err := strconv.ParseInt(strings.TrimSpace(strID), 10, 64)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: fmt.Sprintf("Invalid ID format: '%s'", strID)})
+				return
+			}
+			ids = append(ids, id)
+		}
+
+		categories, err := h.service.GetCategoriesByIDs(c.Request.Context(), ids)
+		if err != nil {
+			h.log.Error("Error getting categories by IDs", slog.Any("error", err))
+			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve categories"})
+			return
+		}
+		c.JSON(http.StatusOK, categories)
+		return
+	}
+
+	// СЦЕНАРИЙ 2: Запрос всех категорий (поведение по умолчанию)
 	categories, err := h.service.ListCategories(c.Request.Context())
 	if err != nil {
-		h.log.Error("Error listing categories", slog.Any("error", err))
+		h.log.Error("Error listing all categories", slog.Any("error", err))
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve categories"})
 		return
 	}

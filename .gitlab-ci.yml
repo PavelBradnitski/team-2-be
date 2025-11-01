@@ -58,6 +58,49 @@ test:document-service:
     - go test ./... -v
   only: [merge_requests, main]
 
+test:category-service:
+  stage: test
+  image: golang:1.24-alpine
+  tags: [shared, docker]
+  before_script:
+    - apk update && apk add --no-cache git
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
+  script:
+    - echo "--- Testing category-service ---"
+    - cd category-service
+    - go mod download
+    - go test ./... -v
+  only: [merge_requests, main]
+
+test:interaction-service:
+  stage: test
+  image: golang:1.24-alpine
+  tags: [shared, docker]
+  before_script:
+    - apk update && apk add --no-cache git
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
+  script:
+    - echo "--- Testing interaction-service ---"
+    - cd interaction-service
+    - go mod download
+    - go test ./... -v
+  only: [merge_requests, main]
+
+test:profile-service:
+  stage: test
+  image: golang:1.24-alpine
+  tags: [shared, docker]
+  before_script:
+    - apk update && apk add --no-cache git
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
+  script:
+    - echo "--- Testing profile-service ---"
+    - cd profile-service
+    - go mod download
+    - go test ./... -v
+  only: [merge_requests, main]
+
+
 # ===================================================================
 # --- Build And Push Stage ---
 # ===================================================================
@@ -126,4 +169,70 @@ build-and-push:document-service:
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - export DOCKER_BUILDKIT=1
     - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/document-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/document-service:latest" -f document-service/Dockerfile --push .
+  only: [main]
+
+build-and-push:category-service:
+  stage: build-and-push
+  image: golang:1.24-alpine
+  services:
+    - name: docker:dind
+      command: ["--tls=false"]
+  tags:
+    - shared
+    - docker
+  before_script:
+    - apk update && apk add --no-cache docker git
+  script:
+    - printf "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by" > ci_git_credentials
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
+    - cd category-service
+    - GOWORK=off go mod vendor
+    - cd ..
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
+    - export DOCKER_BUILDKIT=1
+    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/category-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/category-service:latest" -f category-service/Dockerfile --push .
+  only: [main]
+
+build-and-push:interaction-service:
+  stage: build-and-push
+  image: golang:1.24-alpine
+  services:
+    - name: docker:dind
+      command: ["--tls=false"]
+  tags:
+    - shared
+    - docker
+  before_script:
+    - apk update && apk add --no-cache docker git
+  script:
+    - printf "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by" > ci_git_credentials
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
+    - cd interaction-service
+    - GOWORK=off go mod vendor
+    - cd ..
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
+    - export DOCKER_BUILDKIT=1
+    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/interaction-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/interaction-service:latest" -f interaction-service/Dockerfile --push .
+  only: [main]
+
+build-and-push:profile-service:
+  stage: build-and-push
+  image: golang:1.24-alpine
+  services:
+    - name: docker:dind
+      command: ["--tls=false"]
+  tags:
+    - shared
+    - docker
+  before_script:
+    - apk update && apk add --no-cache docker git
+  script:
+    - printf "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by" > ci_git_credentials
+    - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"
+    - cd profile-service
+    - GOWORK=off go mod vendor
+    - cd ..
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
+    - export DOCKER_BUILDKIT=1
+    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/profile-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/profile-service:latest" -f profile-service/Dockerfile --push .
   only: [main]

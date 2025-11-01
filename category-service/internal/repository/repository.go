@@ -14,4 +14,5 @@ type CategoryRepository interface {
 	Create(ctx context.Context, category *models.Category) (int64, error)
 	GetAll(ctx context.Context) ([]models.Category, error)
 	GetByID(ctx context.Context, id int64) (*models.Category, error)
+	GetByIDs(ctx context.Context, ids []int64) ([]models.Category, error)
 }
