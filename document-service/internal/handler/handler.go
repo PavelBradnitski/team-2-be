@@ -140,6 +140,10 @@ func (h *Handler) createDocument(c *gin.Context) {
 
 	docID, err := h.service.CreateDocument(c.Request.Context(), input, authorID, fileHeader.Filename, file)
 	if err != nil {
+		if errors.Is(err, service.ErrCategoryNotFound) {
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: err.Error()})
+			return
+		}
 		logger.Error("failed to create document", slog.Any("error", err))
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to create document"})
 		return

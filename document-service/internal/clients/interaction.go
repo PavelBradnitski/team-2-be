@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/contextkeys"
 )
 
 // InteractionData содержит всю информацию о взаимодействиях для одного документа.
@@ -56,6 +58,10 @@ func (c *httpInteractionClient) GetInteractionsForDocuments(ctx context.Context,
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fullURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create interactions request: %w", err)
+	}
+
+	if authToken, ok := ctx.Value(contextkeys.AuthTokenKey).(string); ok && authToken != "" {
+		req.Header.Set("Authorization", authToken)
 	}
 
 	resp, err := c.client.Do(req)
