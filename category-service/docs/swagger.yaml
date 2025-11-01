@@ -8,14 +8,16 @@ definitions:
     required:
     - name
     type: object
-  handler.CreateResponse:
+  dto.CreateResponse:
     properties:
       id:
+        example: 1
         type: integer
     type: object
-  handler.ErrorResponse:
+  dto.ErrorResponse:
     properties:
       error:
+        example: Invalid ID
         type: string
     type: object
   models.Category:
@@ -27,7 +29,7 @@ definitions:
         example: Отчеты
         type: string
     type: object
-host: localhost:8084
+host: localhost:8085
 info:
   contact: {}
   description: Service for managing categories.
@@ -36,6 +38,13 @@ info:
 paths:
   /categories:
     get:
+      description: Get a list of all categories, or specific categories by comma-separated
+        IDs.
+      parameters:
+      - description: Comma-separated list of category IDs to fetch (e.g., 1,2,3)
+        in: query
+        name: ids
+        type: string
       produces:
       - application/json
       responses:
@@ -45,11 +54,17 @@ paths:
             items:
               $ref: '#/definitions/models.Category'
             type: array
-        "500":
-          description: Internal Server Error
+        "400":
+          description: Invalid IDs format
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
-      summary: List all categories
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List categories
       tags:
       - categories
     post:
@@ -68,15 +83,25 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/handler.CreateResponse'
+            $ref: '#/definitions/dto.CreateResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Access denied
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Category already exists
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Create a new category
       tags:
       - categories
@@ -98,16 +123,24 @@ paths:
         "400":
           description: Invalid ID format
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Category not found
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal server error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Get a category by ID
       tags:
       - categories
+securityDefinitions:
+  BearerAuth:
+    description: Type "Bearer" followed by a space and a JWT token.
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

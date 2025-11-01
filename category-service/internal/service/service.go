@@ -47,3 +47,7 @@ func (s *CategoryService) ListCategories(ctx context.Context) ([]models.Category
 func (s *CategoryService) GetCategoryByID(ctx context.Context, id int64) (*models.Category, error) {
 	return s.repo.GetByID(ctx, id)
 }
+
+func (s *CategoryService) GetCategoriesByIDs(ctx context.Context, ids []int64) ([]models.Category, error) {
+	return s.repo.GetByIDs(ctx, ids)
+}
