@@ -108,7 +108,7 @@ build-and-push:file-storage-service:
 
 build-and-push:document-service:
   stage: build-and-push
-  image: docker:27.0.2
+  image: golang:1.24-alpine
   services:
     - name: docker:dind
       command: ["--tls=false"]
