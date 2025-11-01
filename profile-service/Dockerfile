@@ -7,7 +7,8 @@ WORKDIR /app
 # Копируем файлы go.mod и go.sum для кэширования зависимостей.
 # Docker будет выполнять следующий шаг (go mod download) только если эти файлы изменились.
 COPY profile-service/go.mod profile-service/go.sum ./
-RUN go mod download
+
+COPY profile-service/vendor/ ./vendor/
 
 # Копируем весь остальной исходный код в контейнер
 COPY profile-service/. .
