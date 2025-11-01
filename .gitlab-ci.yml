@@ -171,7 +171,7 @@ build-and-push:document-service:
     - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/document-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/document-service:latest" -f document-service/Dockerfile --push .
   only: [main]
 
-  build-and-push:category-service:
+build-and-push:category-service:
   stage: build-and-push
   image: golang:1.24-alpine
   services:
