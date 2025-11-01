@@ -6,7 +6,6 @@ WORKDIR /app
 
 # Копируем go.mod/sum нашего сервиса
 COPY category-service/go.mod category-service/go.sum ./
-#RUN go mod tidy && go mod download
 
 COPY category-service/vendor/ ./vendor/
 
