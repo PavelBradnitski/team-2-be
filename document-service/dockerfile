@@ -5,22 +5,16 @@ WORKDIR /app
 RUN apk add --no-cache git
 
 RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
-# --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
 
-# Копируем go.mod/sum нашего сервиса
 COPY document-service/go.mod document-service/go.sum ./
-# Скачиваем зависимости, используя Docker Build Secrets
-RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
-    git config --global credential.helper store && \
-    go mod download
 
-# Копируем исходники нашего сервиса
+COPY document-service/vendor/ ./vendor/
+
 COPY document-service/ ./
 
 COPY document-service/migrations ./migrations
 
-# Путь к main.go теперь относительный скопированных файлов
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o document-server ./cmd/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o document-server ./cmd/main.go 
 
 # --- Финальный образ ---
 FROM scratch

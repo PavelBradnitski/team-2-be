@@ -3,22 +3,30 @@ FROM golang:1.24-alpine AS builder
 
 WORKDIR /app
 
-RUN apk add --no-cache git
+# RUN apk add --no-cache git
 
-RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
+# RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
+
+# COPY user-service/go.mod user-service/go.sum ./
+
+# COPY user-service/ ./
+
+# COPY user-service/migrations ./migrations
+
+# RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
+#     git config --global credential.helper store && \
+#     go mod download && \
+#     CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o auth-server ./cmd/
 
 COPY user-service/go.mod user-service/go.sum ./
 
-# 4. Скачиваем зависимости, используя Docker Build Secrets
-RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
-    git config --global credential.helper store && \
-    go mod download
+COPY user-service/vendor/ ./vendor/
 
 COPY user-service/ ./
 
 COPY user-service/migrations ./migrations
 
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o auth-server ./cmd/
+RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o auth-server ./cmd/
 
 
 # --- ЭТАП РЕЛИЗА (RELEASE) ---
