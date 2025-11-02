@@ -19,10 +19,11 @@ type PostgresConfig struct {
 
 // Config хранит всю конфигурацию приложения.
 type Config struct {
-	Env       string
-	AppPort   string
-	JWTSecret string
-	Postgres  PostgresConfig
+	Env               string
+	AppPort           string
+	JWTSecret         string
+	ProfileServiceURL string
+	Postgres          PostgresConfig
 }
 
 // LoadConfig загружает конфигурацию из переменных окружения.
@@ -33,9 +34,10 @@ func LoadConfig() (*Config, error) {
 	}
 
 	cfg := &Config{
-		Env:       os.Getenv("ENV_MODE"),
-		AppPort:   os.Getenv("INTERACTION_SERVICE_PORT"),
-		JWTSecret: os.Getenv("JWT_SECRET"),
+		Env:               os.Getenv("ENV_MODE"),
+		AppPort:           os.Getenv("INTERACTION_SERVICE_PORT"),
+		JWTSecret:         os.Getenv("JWT_SECRET"),
+		ProfileServiceURL: os.Getenv("PROFILE_SERVICE_URL"),
 		Postgres: PostgresConfig{
 			User:     os.Getenv("DB_USER"),
 			Password: os.Getenv("DB_PASSWORD"),
@@ -58,6 +60,10 @@ func LoadConfig() (*Config, error) {
 	// Проверяем наличие JWT секрета
 	if cfg.JWTSecret == "" {
 		return nil, fmt.Errorf("ошибка: JWT_SECRET не установлен")
+	}
+
+	if cfg.ProfileServiceURL == "" {
+		return nil, fmt.Errorf("ошибка: PROFILE_SERVICE_URL не установлен")
 	}
 
 	return cfg, nil

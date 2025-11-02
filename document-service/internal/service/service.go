@@ -7,6 +7,8 @@ import (
 	"io"
 	"log"
 	"log/slog"
+	"regexp"
+	"strings"
 	"time"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
@@ -17,8 +19,13 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
+var ErrTitleTooLong = errors.New("title cannot exceed 255 characters")
+var ErrTitleInvalidChars = errors.New("title contains invalid characters")
 var ErrForbidden = errors.New("access denied")
+var ErrRoleInvalid = errors.New("invalid role provided")
 var ErrCategoryNotFound = errors.New("category with the specified ID not found")
+
+var titleRegex = regexp.MustCompile(`^[\p{L}\p{N}\s.,-?!()"]+$`)
 
 // DocumentService определяет методы бизнес-логики для работы с документами.
 type DocumentService struct {
@@ -62,6 +69,16 @@ func (s *DocumentService) CreateDocument(ctx context.Context, input dto.CreateDo
 	logger := s.loggerFromCtx(ctx)
 	logger.Info("creating new document")
 
+	if len(input.Title) > 255 {
+		logger.Warn("title validation failed: too long", slog.Int("length", len(input.Title)))
+		return 0, ErrTitleTooLong
+	}
+
+	if !titleRegex.MatchString(input.Title) {
+		logger.Warn("title validation failed: invalid characters", slog.String("title", input.Title))
+		return 0, ErrTitleInvalidChars
+	}
+
 	categories, err := s.categoryClient.GetCategoriesInfo(ctx, []int64{input.CategoryID})
 	if err != nil {
 		return 0, fmt.Errorf("failed to verify category: %w", err)
@@ -70,8 +87,9 @@ func (s *DocumentService) CreateDocument(ctx context.Context, input dto.CreateDo
 		return 0, ErrCategoryNotFound
 	}
 
-	// TODO: Здесь должна быть логика валидации полей согласно требованиям,
-	// например, проверка длины названия, допустимых символов и т.д.
+	if err := s.validateRoles(ctx, input.VisibleTo); err != nil {
+		return 0, err
+	}
 
 	fileID, err := s.fileClient.UploadFile(ctx, filename, file)
 	if err != nil {
@@ -97,6 +115,19 @@ func (s *DocumentService) CreateDocument(ctx context.Context, input dto.CreateDo
 
 	logger.Info("document created successfully", slog.Int64("doc_id", docID))
 	return docID, nil
+}
+
+// validateRoles проверяет, что все роли в слайсе существуют в системе.
+func (s *DocumentService) validateRoles(ctx context.Context, rolesToCheck []string) error {
+	logger := s.loggerFromCtx(ctx)
+	for _, role := range rolesToCheck {
+		if !roles.IsValid(role) {
+			err := fmt.Errorf("%w: '%s'", ErrRoleInvalid, role)
+			logger.Warn("role validation failed", slog.Any("error", err))
+			return err
+		}
+	}
+	return nil
 }
 
 // ListDocuments
@@ -258,14 +289,11 @@ func (s *DocumentService) UpdateDocument(ctx context.Context, id int64, userID i
 		logger.Error("failed to get document for update", slog.Any("error", err))
 		return err
 	}
-	if input.VisibleTo != nil {
-		for _, v := range input.VisibleTo {
-			if !roles.IsValid(v) {
-				logger.Warn("validation failed for role", slog.String("role", v))
-				return errors.New("invalid role provided")
-			}
-		}
+
+	if err := s.validateRoles(ctx, input.VisibleTo); err != nil {
+		return err
 	}
+
 	if existingDoc.AuthorID != userID && userRole != string(roles.Admin) {
 		logger.Warn("update access denied", slog.Int64("owner_id", existingDoc.AuthorID))
 		return ErrForbidden
@@ -289,11 +317,8 @@ func (s *DocumentService) PatchDocument(ctx context.Context, id int64, userID in
 	logger.Info("patch document")
 
 	if input.VisibleTo != nil {
-		for _, v := range *input.VisibleTo {
-			if !roles.IsValid(v) {
-				logger.Warn("validation failed for role", slog.String("role", v))
-				return errors.New("invalid role provided")
-			}
+		if err := s.validateRoles(ctx, *input.VisibleTo); err != nil {
+			return err
 		}
 	}
 
@@ -374,6 +399,23 @@ func (s *DocumentService) mapDocumentToResponse(doc *models.Document, interactio
 		categoryName = cat.Name
 	}
 
+	commentsList := make([]dto.DocumentComment, len(interaction.Comments))
+	for i, comment := range interaction.Comments {
+		// Собираем полное имя автора комментария
+		commentAuthorName := strings.TrimSpace(fmt.Sprintf("%s %s", comment.Author.FirstName, comment.Author.LastName))
+		if commentAuthorName == "" {
+			commentAuthorName = "Anonymous"
+		}
+
+		commentsList[i] = dto.DocumentComment{
+			ID:         comment.ID,
+			AuthorID:   comment.Author.ID,
+			AuthorName: commentAuthorName,
+			Text:       comment.Text,
+			CreatedAt:  comment.CreatedAt.Format(time.RFC3339),
+		}
+	}
+
 	return &dto.DocumentResponse{
 		ID:                  doc.ID,
 		Title:               doc.Title,
@@ -385,8 +427,8 @@ func (s *DocumentService) mapDocumentToResponse(doc *models.Document, interactio
 		VisibleTo:           visibleTo,
 		Likes:               interaction.Likes,
 		LikedBy:             interaction.LikedBy,
-		Comments:            interaction.CommentsCount,
-		CommentsList:        []dto.DocumentComment{}, // TODO: Заполнять при запросе комментариев
+		Comments:            len(interaction.Comments),
+		CommentsList:        commentsList,
 		ViewedBy:            interaction.ViewedBy,
 		ViewedByCurrentUser: interaction.IsViewedByCurrentUser,
 		FileUrl:             fileInfo.FileURL,
@@ -436,7 +478,7 @@ func (s *DocumentService) mapDocsToResponseList(docs []models.Document, interact
 			ID: doc.ID, Title: doc.Title, AuthorID: doc.AuthorID, AuthorName: authorName,
 			CreatedAt: doc.CreatedAt.Format(time.RFC3339), CategoryID: doc.CategoryID,
 			CategoryName: categoryName,
-			VisibleTo:    visibleTo, Likes: interactionData.Likes, Comments: interactionData.CommentsCount,
+			VisibleTo:    visibleTo, Likes: interactionData.Likes, Comments: len(interactionData.Comments),
 			ViewedByCurrentUser: interactionData.IsViewedByCurrentUser,
 		}
 	}

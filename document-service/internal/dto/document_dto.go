@@ -36,7 +36,7 @@ type PatchDocumentInput struct {
 	VisibleTo  *[]string `json:"visible_to,omitempty" example:"Администраторы"`
 }
 
-// DocumentComment определяет структуру комментария для ответа.
+// DocumentComment определяет структуру комментария для ответа фронтенду.
 type DocumentComment struct {
 	ID         int64  `json:"id"`
 	AuthorID   int64  `json:"authorId"`
@@ -52,9 +52,9 @@ type DocumentResponse struct {
 	AuthorID            int64             `json:"authorId"`
 	AuthorName          string            `json:"authorName"`
 	CreatedAt           string            `json:"createdAt"`
-	CategoryID          int64             `json:"categoryId"`   // Заглушка
-	CategoryName        string            `json:"categoryName"` // Заглушка
-	VisibleTo           interface{}       `json:"visibleTo"`    // Может быть строкой или массивом
+	CategoryID          int64             `json:"categoryId"`
+	CategoryName        string            `json:"categoryName"`
+	VisibleTo           interface{}       `json:"visibleTo"` // Может быть строкой или массивом
 	Likes               int               `json:"likes"`
 	LikedBy             []int64           `json:"likedBy"`
 	Comments            int               `json:"comments"`

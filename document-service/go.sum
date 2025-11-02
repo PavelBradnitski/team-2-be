@@ -168,6 +168,8 @@ github.com/twitchyliquid64/golang-asm v0.15.1/go.mod h1:a1lVb/DtPvCB8fslRZhAngC2
 github.com/ugorji/go/codec v1.3.0 h1:Qd2W2sQawAfG8XSvzwhBeoGq71zXOC/Q1E9y/wUcsUA=
 github.com/ugorji/go/codec v1.3.0/go.mod h1:pRBVtBSKl77K30Bv8R2P+cLSGaTtex6fsA2Wjqmfxj4=
 github.com/yuin/goldmark v1.4.13/go.mod h1:6yULJ656Px+3vBD8DxQVa3kxgyrAnzto9xy5taEt/CY=
+gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions v0.0.0-20251027085844-f09ce876dcb4 h1:gcJUc/I+SAWxtusI3IIUFae8+YNRZSUhJJWoajZEgBo=
+gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions v0.0.0-20251027085844-f09ce876dcb4/go.mod h1:Tjb1+rS5GlruYyekDWd/o99ibDla5PJl+rffSHYe0iU=
 gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions v1.0.1 h1:B7TaUptVzW1CNcTovq5d1E3IYZZ18Dz/VEq/Zi2hnCY=
 gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions v1.0.1/go.mod h1:YTEC/po4q0oe7iTCZ3Fyf53K9JH7HEwct4R0h2VrUic=
 go.opentelemetry.io/auto/sdk v1.1.0 h1:cH53jehLUN6UFLY71z+NDOiNJqDdPRaXzTel0sJySYA=

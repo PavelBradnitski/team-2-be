@@ -13,14 +13,30 @@ import (
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/contextkeys"
 )
 
+// CommentResponse представляет собой комментарий в формате ответа API.
+type CommentResponse struct {
+	ID        int64      `json:"id" example:"1"`
+	Text      string     `json:"text" example:"This is a great document!"`
+	CreatedAt time.Time  `json:"created_at" example:"2025-10-21T15:04:05Z"`
+	Author    AuthorInfo `json:"author"`
+}
+
+// AuthorInfo представляет публичную информацию об авторе.
+type AuthorInfo struct {
+	ID        int64  `json:"id" example:"123"`
+	FirstName string `json:"first_name,omitempty" example:"John"`
+	LastName  string `json:"last_name,omitempty" example:"Doe"`
+	AvatarURL string `json:"avatar_url,omitempty" example:"https://example.com/avatar.png"`
+}
+
 // InteractionData содержит всю информацию о взаимодействиях для одного документа.
 type InteractionData struct {
-	DocumentID            int64   `json:"document_id"`
-	Likes                 int     `json:"likes"`
-	LikedBy               []int64 `json:"liked_by"`
-	CommentsCount         int     `json:"comments_count"`
-	ViewedBy              []int64 `json:"viewed_by"`
-	IsViewedByCurrentUser bool    `json:"is_viewed_by_current_user"`
+	DocumentID            int64             `json:"document_id"`
+	Likes                 int               `json:"likes"`
+	LikedBy               []int64           `json:"liked_by"`
+	Comments              []CommentResponse `json:"comments"`
+	ViewedBy              []int64           `json:"viewed_by"`
+	IsViewedByCurrentUser bool              `json:"is_viewed_by_current_user"`
 }
 
 type InteractionClient interface {

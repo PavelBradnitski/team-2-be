@@ -40,6 +40,7 @@ func NewHandler(service service.InteractionService, jwtSecret string, log *slog.
 // RegisterRoutes регистрирует все эндпоинты сервиса.
 func (h *Handler) RegisterRoutes(router *gin.Engine) {
 	internalRoutes := router.Group("/internal")
+	internalRoutes.Use(h.optionalAuthMiddleware())
 	{
 		internalRoutes.GET("/interactions/counts", h.getInteractionCounts)
 		internalRoutes.GET("/interactions/data", h.getInteractionData)
@@ -365,6 +366,12 @@ func (h *Handler) getInteractionCounts(c *gin.Context) {
 // @Failure      500  {object}  ErrorResponse
 // @Router       /internal/interactions/data [get]
 func (h *Handler) getInteractionData(c *gin.Context) {
+	_, ok := getAuthTokenFromCtx(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, ErrorResponse{Error: "Authorization token is required for this endpoint"})
+		return
+	}
+
 	docIDsStr := c.Query("doc_ids")
 	if docIDsStr == "" {
 		c.JSON(http.StatusBadRequest, ErrorResponse{Error: "query parameter 'doc_ids' is required"})
@@ -393,7 +400,7 @@ func (h *Handler) getInteractionData(c *gin.Context) {
 		return
 	}
 
-	data, err := h.service.GetInteractionDataForDocuments(c.Request.Context(), docIDs, currentUserID)
+	data, err := h.service.GetInteractionData(c.Request.Context(), docIDs, currentUserID)
 	if err != nil {
 		h.log.Error("failed to get interaction data", slog.Any("error", err))
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "failed to get interaction data"})
@@ -452,20 +459,7 @@ func (h *Handler) listComments(c *gin.Context) {
 		return
 	}
 
-	// Трансформируем результат для API ответа
-	response := make([]models.CommentResponse, len(comments))
-	for i, comment := range comments {
-		response[i] = models.CommentResponse{
-			ID:        comment.ID,
-			Text:      comment.Text,
-			CreatedAt: comment.CreatedAt,
-			Author: models.AuthorInfo{
-				ID: comment.UserID, // Пока заполняем только ID
-			},
-		}
-	}
-
-	c.JSON(http.StatusOK, response)
+	c.JSON(http.StatusOK, comments)
 }
 
 // @Summary      List users who have read a document
@@ -501,13 +495,5 @@ func (h *Handler) listReadByUsers(c *gin.Context) {
 		return
 	}
 
-	// Трансформируем результат - нам нужен только список авторов
-	response := make([]models.AuthorInfo, len(statuses))
-	for i, status := range statuses {
-		response[i] = models.AuthorInfo{
-			ID: status.UserID, // Пока заполняем только ID
-		}
-	}
-
-	c.JSON(http.StatusOK, response)
+	c.JSON(http.StatusOK, statuses)
 }

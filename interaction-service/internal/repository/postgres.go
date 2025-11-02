@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -210,39 +211,47 @@ func (r *postgresRepository) GetInteractionCounts(ctx context.Context, documentI
 func (r *postgresRepository) GetInteractionData(ctx context.Context, documentIDs []int64, currentUserID int64) (map[int64]models.InteractionData, error) {
 	const op = "repository.GetInteractionData"
 	query := `
-        SELECT
-            d.id AS document_id,
-            COALESCE(l.likes_count, 0) AS likes_count,
-            COALESCE(l.liked_by, '{}'::bigint[]) AS liked_by,
-            COALESCE(c.comments_count, 0) AS comments_count,
-            COALESCE(rs.viewed_by, '{}'::bigint[]) AS viewed_by,
-            COALESCE(rs.is_viewed_by_current_user, false) AS is_viewed_by_current_user
-        FROM
-            unnest($1::bigint[]) AS d(id)
-        LEFT JOIN (
-            SELECT
-                document_id,
-                count(*) AS likes_count,
-                array_agg(user_id) AS liked_by
-            FROM likes
-            GROUP BY document_id
-        ) AS l ON d.id = l.document_id
-        LEFT JOIN (
-            SELECT
-                document_id,
-                count(*) AS comments_count
-            FROM comments
-            GROUP BY document_id
-        ) AS c ON d.id = c.document_id
-        LEFT JOIN (
-            SELECT
-                document_id,
-                array_agg(user_id) AS viewed_by,
-                bool_or(user_id = $2) AS is_viewed_by_current_user
-            FROM read_statuses
-            GROUP BY document_id
-        ) AS rs ON d.id = rs.document_id;
-    `
+		WITH likes_agg AS (
+			SELECT
+				document_id,
+				count(*) AS likes_count,
+				array_agg(user_id) AS liked_by
+			FROM likes WHERE document_id = ANY($1::bigint[])
+			GROUP BY document_id
+		), comments_agg AS (
+			SELECT
+				document_id,
+				json_agg(
+					json_build_object(
+						'id', c.id,
+						'text', c.text,
+						'created_at', c.created_at,
+						'author', json_build_object('id', c.user_id)
+					) ORDER BY c.created_at DESC
+				) AS comments
+			FROM comments c WHERE document_id = ANY($1::bigint[])
+			GROUP BY document_id
+		), read_statuses_agg AS (
+			SELECT
+				document_id,
+				array_agg(user_id) AS viewed_by,
+				bool_or(user_id = $2) AS is_viewed_by_current_user
+			FROM read_statuses WHERE document_id = ANY($1::bigint[])
+			GROUP BY document_id
+		)
+		SELECT
+			d.id AS document_id,
+			COALESCE(l.likes_count, 0) AS likes_count,
+			COALESCE(l.liked_by, '{}'::bigint[]) AS liked_by,
+			COALESCE(c.comments, '[]'::json) AS comments,
+			COALESCE(rs.viewed_by, '{}'::bigint[]) AS viewed_by,
+			COALESCE(rs.is_viewed_by_current_user, false) AS is_viewed_by_current_user
+		FROM
+			unnest($1::bigint[]) AS d(id)
+		LEFT JOIN likes_agg l ON d.id = l.document_id
+		LEFT JOIN comments_agg c ON d.id = c.document_id
+		LEFT JOIN read_statuses_agg rs ON d.id = rs.document_id;
+	`
 
 	rows, err := r.db.Query(ctx, query, documentIDs, currentUserID)
 	if err != nil {
@@ -254,17 +263,24 @@ func (r *postgresRepository) GetInteractionData(ctx context.Context, documentIDs
 	dataMap := make(map[int64]models.InteractionData)
 	for rows.Next() {
 		var data models.InteractionData
+		var commentsJSON []byte
 		if err := rows.Scan(
 			&data.DocumentID,
 			&data.Likes,
 			&data.LikedBy,
-			&data.CommentsCount,
+			&commentsJSON,
 			&data.ViewedBy,
 			&data.IsViewedByCurrentUser,
 		); err != nil {
 			r.log.Error("failed to scan interaction data", slog.String("op", op), slog.Any("error", err))
 			return nil, fmt.Errorf("%s: %w", op, err)
 		}
+
+		if err := json.Unmarshal(commentsJSON, &data.Comments); err != nil {
+			r.log.Error("failed to unmarshal comments JSON", slog.String("op", op), slog.Any("error", err))
+			return nil, fmt.Errorf("%s: failed to unmarshal comments: %w", op, err)
+		}
+
 		dataMap[data.DocumentID] = data
 	}
 
@@ -275,7 +291,7 @@ func (r *postgresRepository) GetInteractionData(ctx context.Context, documentIDs
 				DocumentID:            docID,
 				Likes:                 0,
 				LikedBy:               []int64{},
-				CommentsCount:         0,
+				Comments:              []models.CommentResponse{},
 				ViewedBy:              []int64{},
 				IsViewedByCurrentUser: false,
 			}

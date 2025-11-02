@@ -11,6 +11,14 @@ type Comment struct {
 	CreatedAt  time.Time `json:"created_at" db:"created_at"`
 }
 
+// CommentResponse представляет собой комментарий в формате ответа API.
+type CommentResponse struct {
+	ID        int64      `json:"id" example:"1"`
+	Text      string     `json:"text" example:"This is a great document!"`
+	CreatedAt time.Time  `json:"created_at" example:"2025-10-21T15:04:05Z"`
+	Author    AuthorInfo `json:"author"`
+}
+
 // CreateCommentRequest представляет тело запроса на создание комментария.
 type CreateCommentRequest struct {
 	Text string `json:"text" binding:"required,max=999" example:"This is a great document!"`
@@ -34,26 +42,18 @@ type ReadStatus struct {
 
 // AuthorInfo представляет публичную информацию об авторе.
 type AuthorInfo struct {
-	ID        int64  `json:"id" example:"123"`
-	FirstName string `json:"first_name,omitempty" example:"John"`
-	LastName  string `json:"last_name,omitempty" example:"Doe"`
-	AvatarURL string `json:"avatar_url,omitempty" example:"https://example.com/avatar.png"`
-}
-
-// CommentResponse представляет собой комментарий в формате ответа API.
-type CommentResponse struct {
-	ID        int64      `json:"id" example:"1"`
-	Text      string     `json:"text" example:"This is a great document!"`
-	CreatedAt time.Time  `json:"created_at" example:"2025-10-21T15:04:05Z"`
-	Author    AuthorInfo `json:"author"`
+	ID        int64   `json:"id" example:"123"`
+	FirstName string  `json:"first_name,omitempty" example:"John"`
+	LastName  string  `json:"last_name,omitempty" example:"Doe"`
+	AvatarURL *string `json:"avatar_url,omitempty" example:"https://example.com/avatar.png"`
 }
 
 // InteractionData представляет собой полную сводку по взаимодействиям с документом.
 type InteractionData struct {
-	DocumentID            int64   `json:"document_id" example:"101"`
-	Likes                 int     `json:"likes" example:"15"`
-	LikedBy               []int64 `json:"liked_by" swaggertype:"array,integer" example:"123,456"`
-	CommentsCount         int     `json:"comments_count" example:"4"`
-	ViewedBy              []int64 `json:"viewed_by" swaggertype:"array,integer" example:"123,789"`
-	IsViewedByCurrentUser bool    `json:"is_viewed_by_current_user" example:"true"`
+	DocumentID            int64             `json:"document_id" example:"101"`
+	Likes                 int               `json:"likes" example:"15"`
+	LikedBy               []int64           `json:"liked_by" swaggertype:"array,integer" example:"123,456"`
+	Comments              []CommentResponse `json:"comments"`
+	ViewedBy              []int64           `json:"viewed_by" swaggertype:"array,integer" example:"123,789"`
+	IsViewedByCurrentUser bool              `json:"is_viewed_by_current_user" example:"true"`
 }
