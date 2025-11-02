@@ -1,101 +1,76 @@
-# OpenAPI Specification v3.0.3
 openapi: 3.0.3
-
-# Мета-информация о вашем API
 info:
-  title: "Corporate Portal API"
-  description: "API для корпоративного портала, предоставляющее доступ к профилям пользователей и другим сервисам."
+  title: Corporate Portal Profile API
+  description: API для работы с профилями сотрудников.
   version: "1.0.0"
-
-# Информация о серверах, на которых может быть развернут API
 servers:
-  - url: "http://localhost:8084/api/v1"
-    description: "Локальный сервер для разработки"
-
-# Группировка эндпоинтов (для удобства навигации в UI)
+  - url: http://localhost:8084/api/v1
+    description: Локальный сервер разработки
 tags:
-  - name: "Authentication"
-    description: "Аутентификация пользователя и управление токенами"
-  - name: "Profile"
-    description: "Операции, связанные с профилем пользователя"
-
-# Описание всех путей (эндпоинтов)
+  - name: Profile
+    description: Управление профилем пользователя
 paths:
   /profile:
     post:
-      tags:
-        - "Profile"
-      summary: "Создание нового профиля пользователя"
-      description: "Создаёт запись профиля для нового пользователя. Обычно вызывается сервисом авторизации или администратором."
+      tags: [Profile]
+      summary: Создание профиля пользователя
+      description: Создает запись профиля (доступно сервисам или администраторам).
+      security:
+        - BearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/complete/schemas/CreateProfileRequest'
+              $ref: '#/components/schemas/CreateProfileRequest'
       responses:
         '201':
-          description: "Профиль успешно создан"
-          content: 
-            application/json:
-              schema:
-                type: object
-                properties:
-                  id:
-                    type: string
-                    format: uuid
-                    example: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
-
-        '400':
-          description: "Ошибка валидации данных"
-        '500':
-          description: "Внутренняя ошибка сервера (например, профиль не существует)"
-
-  /profile/{userId}:
-    get:
-      tags:
-        - "Profile"
-      summary: "Получение профиля пользователя по ID"
-      description: "Возвращает публичные данные профиля пользователя."
-      security:
-        - BearerAuth: []
-      parameters:
-        - name: userId
-          in: path
-          required: true
-          description: "ID пользователя для получения"
-          schema:
-            type: string
-            example: "user-admin-01"
-      responses:
-        '200':
-          description: "Профиль пользователя успешно получен"
+          description: Профиль создан
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/CreateProfileResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
-          description: "Пользователь не авторизован (невалидный токен)"
+          $ref: '#/components/responses/UnauthorizedError'
         '403':
-          description: "Доступ запрещен (попытка просмотра чужого профиля)"
-        '404':
-          description: "Пользователь не найден"
-
-    put:
-      tags:
-        - "Profile"
-      summary: "Обновление профиля пользователя"
-      description: "Позволяет пользователю обновить свое имя и фамилию."
+          $ref: '#/components/responses/ForbiddenError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /profile/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        description: Идентификатор пользователя
+        schema:
+          type: integer
+          format: int64
+          example: 123
+    get:
+      tags: [Profile]
+      summary: Получение профиля по ID
       security:
         - BearerAuth: []
-      parameters:
-        - name: userId
-          in: path
-          required: true
-          description: "ID пользователя для обновления"
-          schema:
-            type: string
-            example: "user-admin-01"
+      responses:
+        '200':
+          description: Профиль найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+    put:
+      tags: [Profile]
+      summary: Обновление имени и фамилии
+      security:
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -104,150 +79,219 @@ paths:
               $ref: '#/components/schemas/UpdateProfileRequest'
       responses:
         '200':
-          description: "Профиль успешно обновлен"
+          description: Профиль обновлен
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SuccessMessage'
+                $ref: '#/components/schemas/Profile'
         '400':
-          description: "Ошибка валидации данных"
+          $ref: '#/components/responses/ValidationError'
         '401':
-          description: "Пользователь не авторизован"
+          $ref: '#/components/responses/UnauthorizedError'
         '403':
-          description: "Доступ запрещен"
-
-  /profile/{userId}/avatar:
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /profile/{userId}/photo:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        description: Идентификатор пользователя
+        schema:
+          type: integer
+          format: int64
+          example: 123
     post:
-      tags:
-        - "Profile"
-      summary: "Загрузка аватара пользователя"
-      description: "Загружает новый аватар для пользователя. Ожидает multipart/form-data."
+      tags: [Profile]
+      summary: Загрузка фотографии профиля
+      description: Принимает файл изображения и сохраняет его в хранилище MinIO.
       security:
         - BearerAuth: []
-      parameters:
-        - name: userId
-          in: path
-          required: true
-          description: "ID пользователя для загрузки аватара"
-          schema:
-            type: string
       requestBody:
+        required: true
         content:
           multipart/form-data:
             schema:
               type: object
+              required: [photo]
               properties:
-                avatar:
+                photo:
                   type: string
                   format: binary
-                  description: "Файл изображения аватара"
+                  description: Файл изображения
       responses:
         '200':
-          description: "Аватар успешно загружен"
+          description: Фотография обновлена
           content:
             application/json:
               schema:
                 type: object
+                required: [avatar_url]
                 properties:
-                  message:
-                    type: string
-                    example: "Фото профиля успешно обновлено"
                   avatar_url:
                     type: string
-                    format: url
-                    example: "http://example.com/avatars/user-admin-01_new.jpg"
+                    format: uri
+                    example: https://storage.example.com/photos/user123.jpg
+        '400':
+          $ref: '#/components/responses/ValidationError'
         '401':
-          description: "Пользователь не авторизован"
+          $ref: '#/components/responses/UnauthorizedError'
         '403':
-          description: "Доступ запрещен"
-
+          $ref: '#/components/responses/ForbiddenError'
+        '500':
+          $ref: '#/components/responses/InternalError'
     delete:
-      tags:
-        - "Profile"
-      summary: "Удаление аватара пользователя"
-      description: "Удаляет текущий аватар пользователя."
+      tags: [Profile]
+      summary: Удаление фотографии профиля
       security:
         - BearerAuth: []
-      parameters:
-        - name: userId
-          in: path
-          required: true
-          description: "ID пользователя для удаления аватара"
-          schema:
-            type: string
       responses:
         '204':
-          description: "Аватар успешно удален (No Content)"
+          description: Фотография удалена
         '401':
-          description: "Пользователь не авторизован"
+          $ref: '#/components/responses/UnauthorizedError'
         '403':
-          description: "Доступ запрещен"
-
-# Переиспользуемые компоненты (модели, схемы безопасности и т.д.)
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /profiles/batch-get:
+    post:
+      tags: [Profile]
+      summary: Массовое получение профилей
+      description: Возвращает данные профилей по списку идентификаторов пользователей.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchGetProfilesRequest'
+      responses:
+        '200':
+          description: Профили найдены
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchGetProfilesResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   schemas:
-    User:
+    Profile:
       type: object
+      required: [firstName, lastName, avatar_url]
       properties:
-        first_name:
+        firstName:
           type: string
-          example: "Иван"
-        last_name:
+          example: Иван
+        lastName:
           type: string
-          example: "Админов"
+          example: Иванов
         avatar_url:
           type: string
-          format: url
+          format: uri
           nullable: true
-          example: "http://example.com/avatars/ivan.jpg"
-
-    UpdateProfileRequest:
-      type: object
-      required:
-        - first_name
-        - last_name
-      properties:
-        first_name:
-          type: string
-          example: "Иван"
-        last_name:
-          type: string
-          example: "Петров"
-
+          example: https://storage.example.com/photos/user123.jpg
     CreateProfileRequest:
       type: object
-      required:
-        - id
-        - first_name
-        - last_name
+      required: [firstName, lastName]
+      properties:
+        firstName:
+          type: string
+          example: Иван
+        lastName:
+          type: string
+          example: Иванов
+    CreateProfileResponse:
+      type: object
+      required: [id]
       properties:
         id:
-          type: string
-          example: "user-new-01"
-        first_name:
-          type: string
-          example: "Новый"
-        last_name:
-          type: string
-          example: "Пользователь"
-
-    SuccessMessage:
+          type: integer
+          format: int64
+          example: 123
+    UpdateProfileRequest:
       type: object
+      required: [firstName, lastName]
       properties:
-        message:
+        firstName:
           type: string
-          example: "Данные профиля успешно обновлены"
-
+          example: Петр
+        lastName:
+          type: string
+          example: Петров
+    BatchGetProfilesRequest:
+      type: object
+      required: [userIds]
+      properties:
+        userIds:
+          type: array
+          items:
+            type: string
+            example: "123"
+    BatchGetProfilesResponse:
+      type: object
+      required: [profiles]
+      properties:
+        profiles:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Profile'
+          example:
+            "123":
+              firstName: Иван
+              lastName: Иванов
+              avatar_url: https://storage.example.com/photos/user123.jpg
     ErrorResponse:
       type: object
+      required: [error]
       properties:
         error:
           type: string
-          example: "Unauthorized: неверный email или пароль"
-
+          example: Unauthorized
+  responses:
+    ValidationError:
+      description: Ошибка валидации данных запроса
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnauthorizedError:
+      description: Требуется авторизация
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ForbiddenError:
+      description: Доступ запрещен
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFoundError:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
   securitySchemes:
     BearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: "Аутентификация с помощью JWT токена. Укажите токен в формате 'Bearer {token}'."
