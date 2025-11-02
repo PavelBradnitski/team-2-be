@@ -17,7 +17,7 @@ const (
 // User представляет модель пользователя в системе.
 type User struct {
 	ID           int64      `json:"id"`
-	ProfileId    int64      `json:"profile-id"`
+	ProfileId    int64      `json:"profile_id"`
 	Email        string     `json:"email"`
 	PasswordHash string     `json:"-"`
 	Role         roles.Role `json:"role"`

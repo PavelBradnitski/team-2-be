@@ -78,7 +78,7 @@ func Load() (*Config, error) {
 			PublicEndpoint:  os.Getenv("MINIO_PUBLIC_ENDPOINT"),
 			AccessKeyID:     os.Getenv("MINIO_ACCESS_KEY_ID"),
 			SecretAccessKey: os.Getenv("MINIO_SECRET_ACCESS_KEY"),
-			BucketName:      os.Getenv("MINIO_BUCKET_NAME"),
+			BucketName:      os.Getenv("FILE_MINIO_BUCKET_NAME"),
 			UseSSL:          os.Getenv("MINIO_USE_SSL") == "true",
 		},
 	}

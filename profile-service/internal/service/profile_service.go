@@ -1,0 +1,226 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"mime/multipart"
+	"path"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	minio "github.com/minio/minio-go/v7"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/dto"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/models"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/repository"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/config"
+)
+
+type ProfileService struct {
+	repo     repository.ProfileRepository
+	minio    ObjectStorage
+	minioCfg config.MinioConfig
+	logger   *slog.Logger
+}
+
+type ObjectStorage interface {
+	BucketExists(ctx context.Context, bucketName string) (bool, error)
+	MakeBucket(ctx context.Context, bucketName string, opts minio.MakeBucketOptions) error
+	SetBucketPolicy(ctx context.Context, bucketName, policy string) error
+	PutObject(ctx context.Context, bucketName, objectName string, reader io.Reader, objectSize int64, opts minio.PutObjectOptions) (minio.UploadInfo, error)
+	RemoveObject(ctx context.Context, bucketName, objectName string, opts minio.RemoveObjectOptions) error
+}
+
+func NewProfileService(
+	repo repository.ProfileRepository,
+	minioClient ObjectStorage,
+	cfg *config.Config,
+	logger *slog.Logger,
+) *ProfileService {
+	return &ProfileService{
+		repo:     repo,
+		minio:    minioClient,
+		minioCfg: cfg.Minio,
+		logger:   logger,
+	}
+}
+
+func (s *ProfileService) EnsureMinioSetup(ctx context.Context) error {
+	exists, err := s.minio.BucketExists(ctx, s.minioCfg.Bucket)
+	if err != nil {
+		return fmt.Errorf("check minio bucket: %w", err)
+	}
+	if exists {
+		return nil
+	}
+	if err := s.minio.MakeBucket(ctx, s.minioCfg.Bucket, minio.MakeBucketOptions{}); err != nil {
+		return fmt.Errorf("create minio bucket: %w", err)
+	}
+	policy := fmt.Sprintf(
+		`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::%s/*"]}]}`,
+		s.minioCfg.Bucket,
+	)
+	if err := s.minio.SetBucketPolicy(ctx, s.minioCfg.Bucket, policy); err != nil {
+		return fmt.Errorf("set minio bucket policy: %w", err)
+	}
+	return nil
+}
+
+func (s *ProfileService) CreateProfile(ctx context.Context, req dto.CreateProfileRequest) (int64, error) {
+	if err := validateName(req.FirstName); err != nil {
+		return 0, err
+	}
+	if err := validateName(req.LastName); err != nil {
+		return 0, err
+	}
+
+	id, err := s.repo.Create(ctx, &models.Profile{
+		FirstName: req.FirstName,
+		LastName:  req.LastName,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("create profile: %w", err)
+	}
+	return id, nil
+}
+
+func (s *ProfileService) GetProfile(ctx context.Context, userID int64) (*dto.ProfileResponse, error) {
+	profile, err := s.repo.GetByUserID(ctx, userID)
+	if err != nil {
+		if err == repository.ErrProfileNotFound {
+			return nil, err
+		}
+		return nil, fmt.Errorf("get profile by user id: %w", err)
+	}
+	return toProfileResponse(profile), nil
+}
+
+func (s *ProfileService) GetProfiles(ctx context.Context, ids []int64) (map[string]dto.ProfileResponse, error) {
+	profiles, err := s.repo.GetByIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("get profiles by ids: %w", err)
+	}
+
+	result := make(map[string]dto.ProfileResponse, len(profiles))
+	for _, profile := range profiles {
+		result[strconv.FormatInt(profile.ID, 10)] = *toProfileResponse(profile)
+	}
+	return result, nil
+}
+
+func (s *ProfileService) UpdateProfile(ctx context.Context, userID int64, req dto.UpdateProfileRequest) (*dto.ProfileResponse, error) {
+	if err := validateName(req.FirstName); err != nil {
+		return nil, err
+	}
+	if err := validateName(req.LastName); err != nil {
+		return nil, err
+	}
+	profile, err := s.repo.GetByUserID(ctx, userID)
+	if err != nil {
+		if err == repository.ErrProfileNotFound {
+			return nil, err
+		}
+		return nil, fmt.Errorf("get profile by user id: %w", err)
+	}
+	if err := s.repo.UpdateNames(ctx, profile.ID, req.FirstName, req.LastName); err != nil {
+		if err == repository.ErrProfileNotFound {
+			return nil, err
+		}
+		return nil, fmt.Errorf("update profile: %w", err)
+	}
+
+	return s.GetProfile(ctx, profile.ID)
+}
+
+func (s *ProfileService) UploadPhoto(ctx context.Context, userID int64, file multipart.File, header *multipart.FileHeader) (string, error) {
+	objectName := buildObjectName(userID, header.Filename)
+	if _, err := s.minio.PutObject(ctx, s.minioCfg.Bucket, objectName, file, header.Size, minio.PutObjectOptions{
+		ContentType: header.Header.Get("Content-Type"),
+	}); err != nil {
+		return "", fmt.Errorf("upload photo to minio: %w", err)
+	}
+
+	profile, err := s.repo.GetByUserID(ctx, userID)
+	if err != nil {
+		if err == repository.ErrProfileNotFound {
+			return "", err
+		}
+		return "", fmt.Errorf("get profile by user id: %w", err)
+	}
+
+	url := s.buildPublicURL(objectName)
+	if err := s.repo.UpdateAvatar(ctx, profile.ID, &url); err != nil {
+		return "", fmt.Errorf("save avatar url: %w", err)
+	}
+	return url, nil
+}
+
+func (s *ProfileService) DeletePhoto(ctx context.Context, userID int64) error {
+	profile, err := s.repo.GetByUserID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if profile.AvatarURL != nil && *profile.AvatarURL != "" {
+		objectName := path.Base(*profile.AvatarURL)
+		if err := s.minio.RemoveObject(ctx, s.minioCfg.Bucket, objectName, minio.RemoveObjectOptions{}); err != nil {
+			s.logger.Warn("failed to remove avatar from minio", slog.Any("error", err))
+		}
+	}
+	return s.repo.UpdateAvatar(ctx, profile.ID, nil)
+}
+
+func toProfileResponse(profile *models.Profile) *dto.ProfileResponse {
+	return &dto.ProfileResponse{
+		FirstName: profile.FirstName,
+		LastName:  profile.LastName,
+		AvatarURL: profile.AvatarURL,
+	}
+}
+
+func validateName(name string) error {
+	length := utf8.RuneCountInString(name)
+	if length == 0 || length > 255 {
+		return fmt.Errorf("name must be between 1 and 255 characters")
+	}
+	return nil
+}
+
+func buildObjectName(userID int64, filename string) string {
+	extension := path.Ext(filename)
+	base := strings.TrimSuffix(filename, extension)
+	if base == "" {
+		base = "avatar"
+	}
+	return fmt.Sprintf("%d-%s-%s%s", userID, uuid.NewString(), slugify(base), extension)
+}
+
+func (s *ProfileService) buildPublicURL(objectName string) string {
+	endpoint := s.minioCfg.PublicEndpoint
+	if endpoint == "" {
+		endpoint = s.minioCfg.Endpoint
+	}
+	scheme := "http"
+	if s.minioCfg.UseSSL {
+		scheme = "https"
+	}
+	return fmt.Sprintf("%s://%s/%s/%s", scheme, endpoint, s.minioCfg.Bucket, objectName)
+}
+
+func slugify(value string) string {
+	value = strings.ToLower(value)
+	value = strings.ReplaceAll(value, " ", "-")
+	value = strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			return r
+		}
+		return '-'
+	}, value)
+	value = strings.Trim(value, "-")
+	if value == "" {
+		return "file"
+	}
+	return value
+}

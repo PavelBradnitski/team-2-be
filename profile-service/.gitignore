@@ -2,6 +2,10 @@
 corporate-portal
 *.exe
 
+# Кэши go test / go build
+.modcache/
+.gocache/
+
 # Файлы со средой и секретами
 .env
 
