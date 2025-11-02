@@ -3,11 +3,13 @@ package handler
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/contextkeys"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/dto"
 )
@@ -46,22 +48,12 @@ func (h *Handler) authMiddleware() gin.HandlerFunc {
 			userRole, _ := audClaim[0].(string)
 			userID := int64(userIDFloat)
 
-			// --- НАЧАЛО КЛЮЧЕВЫХ ИЗМЕНЕНИЙ ---
-
-			// 1. Создаем новый контекст на основе родительского
 			parentCtx := c.Request.Context()
-			// 2. Добавляем в него все нужные значения
 			ctxWithUser := context.WithValue(parentCtx, contextkeys.UserIDKey, userID)
 			ctxWithRole := context.WithValue(ctxWithUser, contextkeys.UserRoleKey, userRole)
-			// 3. Сохраняем сам хедер авторизации
 			ctxWithToken := context.WithValue(ctxWithRole, contextkeys.AuthTokenKey, authHeader)
-
-			// 4. Заменяем контекст в запросе на наш новый, обогащенный контекст
 			c.Request = c.Request.WithContext(ctxWithToken)
 
-			// --- КОНЕЦ КЛЮЧЕВЫХ ИЗМЕНЕНИЙ ---
-
-			// Оставляем c.Set для удобства доступа внутри хендлеров
 			c.Set(string(contextkeys.UserIDKey), userID)
 			c.Set(string(contextkeys.UserRoleKey), userRole)
 
@@ -69,5 +61,32 @@ func (h *Handler) authMiddleware() gin.HandlerFunc {
 		} else {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid token"})
 		}
+	}
+}
+
+func (h *Handler) RoleRequired(allowedRoles ...roles.Role) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		_, userRole, exists := getUserClaims(c)
+		if !exists {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
+			return
+		}
+
+		isAllowed := false
+		for _, allowedRole := range allowedRoles {
+			if userRole == string(allowedRole) {
+				isAllowed = true
+				break
+			}
+		}
+
+		if !isAllowed {
+			logger := c.MustGet("logger").(*slog.Logger)
+			logger.Warn("user role is not allowed for this endpoint")
+			c.AbortWithStatusJSON(http.StatusForbidden, dto.ErrorResponse{Error: "you do not have permission to perform this action"})
+			return
+		}
+
+		c.Next()
 	}
 }
