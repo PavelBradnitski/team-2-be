@@ -7,6 +7,8 @@ import (
 	"io"
 	"log"
 	"log/slog"
+	"regexp"
+	"strings"
 	"time"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
@@ -17,7 +19,13 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
+var ErrTitleTooLong = errors.New("title cannot exceed 255 characters")
+var ErrTitleInvalidChars = errors.New("title contains invalid characters")
 var ErrForbidden = errors.New("access denied")
+var ErrRoleInvalid = errors.New("invalid role provided")
+var ErrCategoryNotFound = errors.New("category with the specified ID not found")
+
+var titleRegex = regexp.MustCompile(`^[\p{L}\p{N}\s.,-?!()"]+$`)
 
 // DocumentService определяет методы бизнес-логики для работы с документами.
 type DocumentService struct {
@@ -25,6 +33,7 @@ type DocumentService struct {
 	fileClient        clients.FileStorageClient
 	interactionClient clients.InteractionClient
 	userClient        clients.UserClient
+	categoryClient    clients.CategoryClient
 	logger            *slog.Logger
 }
 
@@ -34,6 +43,7 @@ func NewDocumentService(
 	fileClient clients.FileStorageClient,
 	interactionClient clients.InteractionClient,
 	userClient clients.UserClient,
+	categoryClient clients.CategoryClient,
 	logger *slog.Logger,
 ) *DocumentService {
 	return &DocumentService{
@@ -41,6 +51,7 @@ func NewDocumentService(
 		fileClient:        fileClient,
 		interactionClient: interactionClient,
 		userClient:        userClient,
+		categoryClient:    categoryClient,
 		logger:            logger,
 	}
 }
@@ -58,8 +69,27 @@ func (s *DocumentService) CreateDocument(ctx context.Context, input dto.CreateDo
 	logger := s.loggerFromCtx(ctx)
 	logger.Info("creating new document")
 
-	// TODO: Здесь должна быть логика валидации полей согласно требованиям,
-	// например, проверка длины названия, допустимых символов и т.д.
+	if len(input.Title) > 255 {
+		logger.Warn("title validation failed: too long", slog.Int("length", len(input.Title)))
+		return 0, ErrTitleTooLong
+	}
+
+	if !titleRegex.MatchString(input.Title) {
+		logger.Warn("title validation failed: invalid characters", slog.String("title", input.Title))
+		return 0, ErrTitleInvalidChars
+	}
+
+	categories, err := s.categoryClient.GetCategoriesInfo(ctx, []int64{input.CategoryID})
+	if err != nil {
+		return 0, fmt.Errorf("failed to verify category: %w", err)
+	}
+	if _, ok := categories[input.CategoryID]; !ok {
+		return 0, ErrCategoryNotFound
+	}
+
+	if err := s.validateRoles(ctx, input.VisibleTo); err != nil {
+		return 0, err
+	}
 
 	fileID, err := s.fileClient.UploadFile(ctx, filename, file)
 	if err != nil {
@@ -69,12 +99,12 @@ func (s *DocumentService) CreateDocument(ctx context.Context, input dto.CreateDo
 	logger.Debug("file uploaded successfully", slog.String("file_id", fileID))
 
 	doc := &models.Document{
-		Title:     input.Title,
-		AuthorID:  authorID,
-		Category:  input.Category,
-		VisibleTo: input.VisibleTo,
-		FileID:    fileID,
-		CreatedAt: time.Now(),
+		Title:      input.Title,
+		AuthorID:   authorID,
+		CategoryID: input.CategoryID,
+		VisibleTo:  input.VisibleTo,
+		FileID:     fileID,
+		CreatedAt:  time.Now(),
 	}
 
 	docID, err := s.repo.Create(ctx, doc)
@@ -85,6 +115,19 @@ func (s *DocumentService) CreateDocument(ctx context.Context, input dto.CreateDo
 
 	logger.Info("document created successfully", slog.Int64("doc_id", docID))
 	return docID, nil
+}
+
+// validateRoles проверяет, что все роли в слайсе существуют в системе.
+func (s *DocumentService) validateRoles(ctx context.Context, rolesToCheck []string) error {
+	logger := s.loggerFromCtx(ctx)
+	for _, role := range rolesToCheck {
+		if !roles.IsValid(role) {
+			err := fmt.Errorf("%w: '%s'", ErrRoleInvalid, role)
+			logger.Warn("role validation failed", slog.Any("error", err))
+			return err
+		}
+	}
+	return nil
 }
 
 // ListDocuments
@@ -112,13 +155,25 @@ func (s *DocumentService) ListDocuments(ctx context.Context, params dto.ListDocu
 		return []dto.DocumentListItemResponse{}, nil
 	}
 
+	categoryIDSet := make(map[int64]bool)
+	for _, doc := range docs {
+		if !categoryIDSet[doc.CategoryID] {
+			categoryIDSet[doc.CategoryID] = true
+		}
+	}
+	categoryIDs := make([]int64, 0, len(categoryIDSet))
+	for id := range categoryIDSet {
+		categoryIDs = append(categoryIDs, id)
+	}
+
 	// Собираем ID для bulk-запросов.
 	docIDs, authorIDs := s.collectIDs(docs)
-	logger.Debug("fetching additional data", slog.Any("doc_ids", docIDs), slog.Any("author_ids", authorIDs))
+	logger.Debug("fetching additional data", slog.Any("doc_ids", docIDs), slog.Any("author_ids", authorIDs), slog.Any("categories_id", categoryIDs))
 	// Конкурентно запрашиваем данные у других сервисов.
 	g, gCtx := errgroup.WithContext(ctx)
 	var interactions map[int64]clients.InteractionData
 	var authors map[int64]clients.UserInfo
+	var categories map[int64]clients.CategoryInfo
 
 	g.Go(func() error {
 		var err error
@@ -138,11 +193,20 @@ func (s *DocumentService) ListDocuments(ctx context.Context, params dto.ListDocu
 		return nil
 	})
 
+	g.Go(func() error {
+		var err error
+		categories, err = s.categoryClient.GetCategoriesInfo(gCtx, categoryIDs)
+		if err != nil {
+			return fmt.Errorf("failed to get categories data: %w", err)
+		}
+		return nil
+	})
+
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 	logger.Debug("successfully fetched additional data")
-	response := s.mapDocsToResponseList(docs, interactions, authors)
+	response := s.mapDocsToResponseList(docs, interactions, authors, categories)
 	logger.Info("successfully listed documents", slog.Int("count", len(response)))
 
 	return response, nil
@@ -163,7 +227,7 @@ func (s *DocumentService) GetDocumentDetails(ctx context.Context, docID int64, u
 	var interactions map[int64]clients.InteractionData
 	var authors map[int64]clients.UserInfo
 	var fileInfo *clients.FileInfo
-
+	var categories map[int64]clients.CategoryInfo
 	// --- Запрос к interaction-service ---
 	g.Go(func() error {
 		var err error
@@ -197,12 +261,20 @@ func (s *DocumentService) GetDocumentDetails(ctx context.Context, docID int64, u
 		return nil
 	})
 
+	g.Go(func() error {
+		var err error
+		categories, err = s.categoryClient.GetCategoriesInfo(gCtx, []int64{doc.CategoryID})
+		if err != nil {
+			return fmt.Errorf("failed to get category data: %w", err)
+		}
+		return nil
+	})
+
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 	logger.Debug("successfully fetched additional data")
-
-	response := s.mapDocumentToResponse(doc, interactions[doc.ID], authors, fileInfo)
+	response := s.mapDocumentToResponse(doc, interactions[doc.ID], authors, fileInfo, categories)
 
 	logger.Info("successfully find document")
 	return response, nil
@@ -217,20 +289,17 @@ func (s *DocumentService) UpdateDocument(ctx context.Context, id int64, userID i
 		logger.Error("failed to get document for update", slog.Any("error", err))
 		return err
 	}
-	if input.VisibleTo != nil {
-		for _, v := range input.VisibleTo {
-			if !roles.IsValid(v) {
-				logger.Warn("validation failed for role", slog.String("role", v))
-				return errors.New("invalid role provided")
-			}
-		}
+
+	if err := s.validateRoles(ctx, input.VisibleTo); err != nil {
+		return err
 	}
+
 	if existingDoc.AuthorID != userID && userRole != string(roles.Admin) {
 		logger.Warn("update access denied", slog.Int64("owner_id", existingDoc.AuthorID))
 		return ErrForbidden
 	}
 	existingDoc.Title = input.Title
-	existingDoc.Category = input.Category
+	existingDoc.CategoryID = input.CategoryID
 	existingDoc.VisibleTo = input.VisibleTo
 
 	err = s.repo.Update(ctx, existingDoc)
@@ -248,11 +317,8 @@ func (s *DocumentService) PatchDocument(ctx context.Context, id int64, userID in
 	logger.Info("patch document")
 
 	if input.VisibleTo != nil {
-		for _, v := range *input.VisibleTo {
-			if !roles.IsValid(v) {
-				logger.Warn("validation failed for role", slog.String("role", v))
-				return errors.New("invalid role provided")
-			}
+		if err := s.validateRoles(ctx, *input.VisibleTo); err != nil {
+			return err
 		}
 	}
 
@@ -269,8 +335,8 @@ func (s *DocumentService) PatchDocument(ctx context.Context, id int64, userID in
 	if input.Title != nil {
 		existingDoc.Title = *input.Title
 	}
-	if input.Category != nil {
-		existingDoc.Category = *input.Category
+	if input.CategoryID != nil {
+		existingDoc.CategoryID = *input.CategoryID
 	}
 	if input.VisibleTo != nil {
 		existingDoc.VisibleTo = *input.VisibleTo
@@ -319,7 +385,7 @@ func (s *DocumentService) DeleteDocument(ctx context.Context, id int64, userID i
 }
 
 // Вспомогательная функция для маппинга
-func (s *DocumentService) mapDocumentToResponse(doc *models.Document, interaction clients.InteractionData, authors map[int64]clients.UserInfo, fileInfo *clients.FileInfo) *dto.DocumentResponse {
+func (s *DocumentService) mapDocumentToResponse(doc *models.Document, interaction clients.InteractionData, authors map[int64]clients.UserInfo, fileInfo *clients.FileInfo, categories map[int64]clients.CategoryInfo) *dto.DocumentResponse {
 
 	var visibleTo interface{}
 	if len(doc.VisibleTo) == 0 {
@@ -328,18 +394,41 @@ func (s *DocumentService) mapDocumentToResponse(doc *models.Document, interactio
 		visibleTo = doc.VisibleTo
 	}
 
+	categoryName := "Unknown Category"
+	if cat, ok := categories[doc.CategoryID]; ok {
+		categoryName = cat.Name
+	}
+
+	commentsList := make([]dto.DocumentComment, len(interaction.Comments))
+	for i, comment := range interaction.Comments {
+		// Собираем полное имя автора комментария
+		commentAuthorName := strings.TrimSpace(fmt.Sprintf("%s %s", comment.Author.FirstName, comment.Author.LastName))
+		if commentAuthorName == "" {
+			commentAuthorName = "Anonymous"
+		}
+
+		commentsList[i] = dto.DocumentComment{
+			ID:         comment.ID,
+			AuthorID:   comment.Author.ID,
+			AuthorName: commentAuthorName,
+			Text:       comment.Text,
+			CreatedAt:  comment.CreatedAt.Format(time.RFC3339),
+		}
+	}
+
 	return &dto.DocumentResponse{
 		ID:                  doc.ID,
 		Title:               doc.Title,
 		AuthorID:            doc.AuthorID,
 		AuthorName:          authors[doc.AuthorID].Name,
 		CreatedAt:           doc.CreatedAt.Format(time.RFC3339),
-		CategoryID:          1, // Заглушка, нужна отдельная логика
+		CategoryID:          doc.CategoryID,
+		CategoryName:        categoryName,
 		VisibleTo:           visibleTo,
 		Likes:               interaction.Likes,
 		LikedBy:             interaction.LikedBy,
-		Comments:            interaction.CommentsCount,
-		CommentsList:        []dto.DocumentComment{}, // TODO: Заполнять при запросе комментариев
+		Comments:            len(interaction.Comments),
+		CommentsList:        commentsList,
 		ViewedBy:            interaction.ViewedBy,
 		ViewedByCurrentUser: interaction.IsViewedByCurrentUser,
 		FileUrl:             fileInfo.FileURL,
@@ -364,14 +453,20 @@ func (s *DocumentService) collectIDs(docs []models.Document) (docIDs, authorIDs 
 	return
 }
 
-func (s *DocumentService) mapDocsToResponseList(docs []models.Document, interactions map[int64]clients.InteractionData, authors map[int64]clients.UserInfo) []dto.DocumentListItemResponse {
+func (s *DocumentService) mapDocsToResponseList(docs []models.Document, interactions map[int64]clients.InteractionData, authors map[int64]clients.UserInfo, categories map[int64]clients.CategoryInfo) []dto.DocumentListItemResponse {
 	response := make([]dto.DocumentListItemResponse, len(docs))
 	for i, doc := range docs {
+
 		interactionData := interactions[doc.ID]
 		authorInfo := authors[doc.AuthorID]
 		authorName := "Unknown User"
 		if authorInfo.Name != "" {
 			authorName = authorInfo.Name
+		}
+		categoryInfo := categories[doc.CategoryID]
+		categoryName := "Unknown Category"
+		if categoryInfo.Name != "" {
+			categoryName = categoryInfo.Name
 		}
 		var visibleTo interface{}
 		if len(doc.VisibleTo) == 0 {
@@ -381,8 +476,9 @@ func (s *DocumentService) mapDocsToResponseList(docs []models.Document, interact
 		}
 		response[i] = dto.DocumentListItemResponse{
 			ID: doc.ID, Title: doc.Title, AuthorID: doc.AuthorID, AuthorName: authorName,
-			CreatedAt: doc.CreatedAt.Format(time.RFC3339), CategoryName: doc.Category,
-			VisibleTo: visibleTo, Likes: interactionData.Likes, Comments: interactionData.CommentsCount,
+			CreatedAt: doc.CreatedAt.Format(time.RFC3339), CategoryID: doc.CategoryID,
+			CategoryName: categoryName,
+			VisibleTo:    visibleTo, Likes: interactionData.Likes, Comments: len(interactionData.Comments),
 			ViewedByCurrentUser: interactionData.IsViewedByCurrentUser,
 		}
 	}

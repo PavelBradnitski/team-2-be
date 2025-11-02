@@ -72,3 +72,24 @@ func (r *PostgresRepository) GetByID(ctx context.Context, id int64) (*models.Cat
 
 	return &category, nil
 }
+
+func (r *PostgresRepository) GetByIDs(ctx context.Context, ids []int64) ([]models.Category, error) {
+	if len(ids) == 0 {
+		return []models.Category{}, nil
+	}
+
+	query := `SELECT id, name FROM categories WHERE id = ANY($1) ORDER BY name ASC`
+
+	rows, err := r.pool.Query(ctx, query, ids)
+	if err != nil {
+		return nil, fmt.Errorf("repository.GetByIDs query: %w", err)
+	}
+	defer rows.Close()
+
+	categories, err := pgx.CollectRows(rows, pgx.RowToStructByName[models.Category])
+	if err != nil {
+		return nil, fmt.Errorf("repository.GetByIDs scan: %w", err)
+	}
+
+	return categories, nil
+}

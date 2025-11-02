@@ -28,13 +28,13 @@ func NewPostgresRepository(pool *pgxpool.Pool, logger *slog.Logger) *PostgresRep
 }
 
 func (r *PostgresRepository) Create(ctx context.Context, doc *models.Document) (int64, error) {
-	query := `INSERT INTO documents (title, author_id, category, visible_to, file_id, created_at)
+	query := `INSERT INTO documents (title, author_id, category_id, visible_to, file_id, created_at)
               VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`
 	r.logger.Debug("executing create query", slog.String("query", query), slog.Any("args", doc))
 	var docID int64
 	// Используем pool.QueryRow
 	err := r.pool.QueryRow(ctx, query,
-		doc.Title, doc.AuthorID, doc.Category, doc.VisibleTo, doc.FileID, doc.CreatedAt,
+		doc.Title, doc.AuthorID, doc.CategoryID, doc.VisibleTo, doc.FileID, doc.CreatedAt,
 	).Scan(&docID)
 	if err != nil {
 		return 0, fmt.Errorf("repository.Create: %w", err)
@@ -43,7 +43,7 @@ func (r *PostgresRepository) Create(ctx context.Context, doc *models.Document) (
 }
 
 func (r *PostgresRepository) GetWithFilters(ctx context.Context, params GetDocumentsParams) ([]models.Document, error) {
-	baseQuery := `SELECT id, title, author_id, category, visible_to, file_id, created_at FROM documents`
+	baseQuery := `SELECT id, title, author_id, category_id, visible_to, file_id, created_at FROM documents`
 	var conditions []string
 	var args []interface{}
 	argID := 1
@@ -87,7 +87,7 @@ func (r *PostgresRepository) GetWithFilters(ctx context.Context, params GetDocum
 }
 
 func (r *PostgresRepository) GetByID(ctx context.Context, id int64) (*models.Document, error) {
-	query := `SELECT id, title, author_id, category, visible_to, file_id, created_at
+	query := `SELECT id, title, author_id, category_id, visible_to, file_id, created_at
 	          FROM documents WHERE id = $1`
 
 	r.logger.Debug("executing get by id query", slog.String("query", query), slog.Int64("id", id))
@@ -109,9 +109,9 @@ func (r *PostgresRepository) GetByID(ctx context.Context, id int64) (*models.Doc
 }
 
 func (r *PostgresRepository) Update(ctx context.Context, doc *models.Document) error {
-	query := `UPDATE documents SET title = $1, category = $2, visible_to = $3 WHERE id = $4`
+	query := `UPDATE documents SET title = $1, category_id = $2, visible_to = $3 WHERE id = $4`
 	r.logger.Debug("executing update query", slog.String("query", query), slog.Int64("id", doc.ID))
-	res, err := r.pool.Exec(ctx, query, doc.Title, doc.Category, doc.VisibleTo, doc.ID)
+	res, err := r.pool.Exec(ctx, query, doc.Title, doc.CategoryID, doc.VisibleTo, doc.ID)
 	if err != nil {
 		return fmt.Errorf("repository.Update: %w", err)
 	}

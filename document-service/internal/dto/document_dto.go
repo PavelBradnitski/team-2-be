@@ -17,26 +17,26 @@ type CreateResponse struct {
 
 // CreateDocumentInput определяет входные данные для создания документа.
 type CreateDocumentInput struct {
-	Title     string   `json:"title" binding:"required" example:"Квартальный отчет"`
-	Category  string   `json:"category" binding:"required" example:"Отчеты"`
-	VisibleTo []string `json:"visible_to" example:"Администраторы,Менеджеры"`
+	Title      string   `json:"title" binding:"required" example:"Квартальный отчет"`
+	CategoryID int64    `json:"categoryId" binding:"required" example:"1"`
+	VisibleTo  []string `json:"visible_to" example:"Администраторы,Менеджеры"`
 }
 
 // UpdateDocumentInput определяет входные данные для полного обновления документа.
 type UpdateDocumentInput struct {
-	Title     string   `json:"title" binding:"required" example:"Новый квартальный отчет"`
-	Category  string   `json:"category" binding:"required" example:"Архивные отчеты"`
-	VisibleTo []string `json:"visible_to" example:"Администраторы"`
+	Title      string   `json:"title" binding:"required" example:"Новый квартальный отчет"`
+	CategoryID int64    `json:"categoryId" binding:"required" example:"1"`
+	VisibleTo  []string `json:"visible_to" example:"Администраторы"`
 }
 
 // PatchDocumentInput определяет входные данные для частичного обновления документа.
 type PatchDocumentInput struct {
-	Title     *string   `json:"title,omitempty" example:"Супер новый отчет"`
-	Category  *string   `json:"category,omitempty" example:"Секретные отчеты"`
-	VisibleTo *[]string `json:"visible_to,omitempty" example:"Администраторы"`
+	Title      *string   `json:"title,omitempty" example:"Супер новый отчет"`
+	CategoryID *int64    `json:"categoryId,omitempty" example:"2"`
+	VisibleTo  *[]string `json:"visible_to,omitempty" example:"Администраторы"`
 }
 
-// DocumentComment определяет структуру комментария для ответа.
+// DocumentComment определяет структуру комментария для ответа фронтенду.
 type DocumentComment struct {
 	ID         int64  `json:"id"`
 	AuthorID   int64  `json:"authorId"`
@@ -52,8 +52,9 @@ type DocumentResponse struct {
 	AuthorID            int64             `json:"authorId"`
 	AuthorName          string            `json:"authorName"`
 	CreatedAt           string            `json:"createdAt"`
-	CategoryID          int64             `json:"categoryId"` // Заглушка
-	VisibleTo           interface{}       `json:"visibleTo"`  // Может быть строкой или массивом
+	CategoryID          int64             `json:"categoryId"`
+	CategoryName        string            `json:"categoryName"`
+	VisibleTo           interface{}       `json:"visibleTo"` // Может быть строкой или массивом
 	Likes               int               `json:"likes"`
 	LikedBy             []int64           `json:"likedBy"`
 	Comments            int               `json:"comments"`
@@ -72,7 +73,8 @@ type DocumentListItemResponse struct {
 	AuthorID            int64       `json:"authorId"`
 	AuthorName          string      `json:"authorName"`
 	CreatedAt           string      `json:"createdAt"`
-	CategoryName        string      `json:"categoryName"` // Заглушка, пока нет сервиса категорий
+	CategoryID          int64       `json:"categoryId" binding:"required" example:"1"`
+	CategoryName        string      `json:"categoryName" binding:"required" example:"Отчеты"`
 	VisibleTo           interface{} `json:"visibleTo"`
 	Likes               int         `json:"likes"`
 	Comments            int         `json:"comments"`

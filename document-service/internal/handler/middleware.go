@@ -1,12 +1,16 @@
 package handler
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/contextkeys"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/dto"
 )
 
@@ -39,28 +43,50 @@ func (h *Handler) authMiddleware() gin.HandlerFunc {
 		}
 
 		if claims, ok := token.Claims.(jwt.MapClaims); ok && token.Valid {
-			userIDFloat, ok := claims["user_id"].(float64)
-			if !ok {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid token: user_id claim is missing or not a number"})
-				return
-			}
+			userIDFloat, _ := claims["user_id"].(float64)
+			audClaim, _ := claims["aud"].([]interface{})
+			userRole, _ := audClaim[0].(string)
+			userID := int64(userIDFloat)
 
-			audClaim, ok := claims["aud"].([]interface{})
-			if !ok || len(audClaim) == 0 {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid token: aud claim is missing"})
-				return
-			}
-			userRole, ok := audClaim[0].(string)
-			if !ok {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid token: user role in aud claim is not a string"})
-				return
-			}
+			parentCtx := c.Request.Context()
+			ctxWithUser := context.WithValue(parentCtx, contextkeys.UserIDKey, userID)
+			ctxWithRole := context.WithValue(ctxWithUser, contextkeys.UserRoleKey, userRole)
+			ctxWithToken := context.WithValue(ctxWithRole, contextkeys.AuthTokenKey, authHeader)
+			c.Request = c.Request.WithContext(ctxWithToken)
 
-			c.Set("userID", int64(userIDFloat))
-			c.Set("userRole", userRole)
+			c.Set(string(contextkeys.UserIDKey), userID)
+			c.Set(string(contextkeys.UserRoleKey), userRole)
+
 			c.Next()
 		} else {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid token"})
 		}
+	}
+}
+
+func (h *Handler) RoleRequired(allowedRoles ...roles.Role) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		_, userRole, exists := getUserClaims(c)
+		if !exists {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "Invalid user claims in token"})
+			return
+		}
+
+		isAllowed := false
+		for _, allowedRole := range allowedRoles {
+			if userRole == string(allowedRole) {
+				isAllowed = true
+				break
+			}
+		}
+
+		if !isAllowed {
+			logger := c.MustGet("logger").(*slog.Logger)
+			logger.Warn("user role is not allowed for this endpoint")
+			c.AbortWithStatusJSON(http.StatusForbidden, dto.ErrorResponse{Error: "you do not have permission to perform this action"})
+			return
+		}
+
+		c.Next()
 	}
 }
