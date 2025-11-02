@@ -9,7 +9,7 @@ import (
 	"log/slog"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/clients"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/handler"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/service"
@@ -57,13 +57,22 @@ func main() {
 				return cfg.JWTSecret
 			},
 
+			clients.NewProfileServiceClient,
+			fx.Annotate(
+				func(cfg *config.Config) string {
+					return cfg.ProfileServiceURL
+				},
+				fx.ResultTags(`name:"baseURL"`),
+			),
+
 			// Компоненты инфраструктуры
 			postgres.NewPostgresDB,
 
 			// Слой данных
-			func(db *pgxpool.Pool, log *slog.Logger) repository.InteractionRepository {
-				return repository.NewPostgresRepository(db, log)
-			},
+			// func(db *pgxpool.Pool, log *slog.Logger) repository.InteractionRepository {
+			// 	return repository.NewPostgresRepository(db, log)
+			// },
+			repository.NewPostgresRepository,
 
 			// Слой бизнес-логики
 			service.NewInteractionService,
