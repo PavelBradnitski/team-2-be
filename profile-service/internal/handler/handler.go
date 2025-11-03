@@ -38,7 +38,7 @@ func (h *Handler) RegisterRoutes(router *gin.Engine) {
 
 	api := router.Group("/api/v1")
 	{
-		api.POST("/profile", h.authMiddleware(), h.requireRole("admin"), h.createProfile)
+		api.POST("/profile", h.authMiddleware(), h.createProfile)
 
 		profile := api.Group("/profile/:userId")
 		profile.Use(h.authMiddleware(), h.requireProfileOwner())

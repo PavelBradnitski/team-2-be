@@ -13,6 +13,7 @@ require (
 	github.com/swaggo/files v1.0.1
 	github.com/swaggo/gin-swagger v1.6.1
 	github.com/swaggo/swag v1.16.6
+	gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions v1.0.1
 	go.uber.org/fx v1.21.1
 )
 

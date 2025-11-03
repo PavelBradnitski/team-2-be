@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/textproto"
 	"time"
+
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/contextkeys"
 )
 
 // FileStorageResponse определяет структуру ответа от file-storage-service.
@@ -71,6 +73,10 @@ func (c *httpFileStorageClient) UploadFile(ctx context.Context, filename string,
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 
+	if authToken, ok := ctx.Value(contextkeys.AuthTokenKey).(string); ok && authToken != "" {
+		req.Header.Set("Authorization", authToken)
+	}
+
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to execute upload request: %w", err)
@@ -97,6 +103,10 @@ func (c *httpFileStorageClient) DeleteFile(ctx context.Context, fileID string) e
 		return fmt.Errorf("failed to create delete request: %w", err)
 	}
 
+	if authToken, ok := ctx.Value(contextkeys.AuthTokenKey).(string); ok && authToken != "" {
+		req.Header.Set("Authorization", authToken)
+	}
+
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return fmt.Errorf("failed to execute delete request: %w", err)
@@ -114,6 +124,10 @@ func (c *httpFileStorageClient) GetFileInfo(ctx context.Context, fileID string) 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/v1/files/"+fileID, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create file info request: %w", err)
+	}
+
+	if authToken, ok := ctx.Value(contextkeys.AuthTokenKey).(string); ok && authToken != "" {
+		req.Header.Set("Authorization", authToken)
 	}
 
 	resp, err := c.client.Do(req)
