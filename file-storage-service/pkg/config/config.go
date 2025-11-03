@@ -19,13 +19,7 @@ type PostgresConfig struct {
 type SMTPConfig struct {
 	Host   string
 	Port   string
-	Sender string // Email, от имени которого будут отправляться письма
-}
-
-// AppConfig хранит общие параметры приложения.
-type AppConfig struct {
-	JWTSecret   string // Секретный ключ для подписи JWT
-	FrontendURL string // URL фронтенда для генерации ссылок в письмах
+	Sender string
 }
 
 // MinioConfig хранит параметры для подключения к MinIO.
@@ -35,7 +29,7 @@ type MinioConfig struct {
 	AccessKeyID     string
 	SecretAccessKey string
 	BucketName      string
-	UseSSL          bool // false для локальной разработки
+	UseSSL          bool
 }
 
 // Config содержит всю конфигурацию приложения.
@@ -43,6 +37,7 @@ type Config struct {
 	Env            string
 	ServerPort     string
 	MigrationsPath string
+	JWTSecret      string
 	Postgres       PostgresConfig
 	Minio          MinioConfig
 }
@@ -66,6 +61,7 @@ func Load() (*Config, error) {
 		ServerPort:     port,
 		MigrationsPath: migrationsPath,
 		Env:            os.Getenv("ENV_MODE"),
+		JWTSecret:      os.Getenv("JWT_SECRET"),
 		Postgres: PostgresConfig{
 			User:     os.Getenv("DB_USER"),
 			Password: os.Getenv("DB_PASSWORD"),

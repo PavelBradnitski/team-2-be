@@ -7,9 +7,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx"
+	"github.com/jackc/pgx/v5"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/dto"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/service"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/pkg/config"
 )
 
 const (
@@ -20,21 +21,23 @@ const (
 
 // FileHandler обрабатывает HTTP-запросы, связанные с файлами.
 type FileHandler struct {
-	log     *slog.Logger
-	service service.FileService
+	log       *slog.Logger
+	service   service.FileService
+	jwtSecret string
 }
 
 // NewFileHandler создает новый экземпляр хендлера.
-func NewFileHandler(log *slog.Logger, s service.FileService) *FileHandler {
+func NewFileHandler(log *slog.Logger, s service.FileService, cfg *config.Config) *FileHandler {
 	return &FileHandler{
-		log:     log,
-		service: s,
+		log:       log,
+		service:   s,
+		jwtSecret: cfg.JWTSecret,
 	}
 }
 
 // RegisterRoutes регистрирует эндпоинты для файлов в роутере Gin.
 func (h *FileHandler) RegisterRoutes(router *gin.Engine) {
-	group := router.Group("/api/v1/files")
+	group := router.Group("/api/v1/files", h.authMiddleware())
 	{
 		group.POST("", h.uploadFile)
 		group.GET("/:id", h.getFile)
