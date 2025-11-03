@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/dto"
 )
 
@@ -79,7 +80,7 @@ func (h *Handler) authMiddleware() gin.HandlerFunc {
 	}
 }
 
-func (h *Handler) requireRole(allowed ...string) gin.HandlerFunc {
+func (h *Handler) requireRole(allowed ...roles.Role) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		role, ok := c.Get("userRole")
 		if !ok {
@@ -88,7 +89,7 @@ func (h *Handler) requireRole(allowed ...string) gin.HandlerFunc {
 		}
 		roleStr, _ := role.(string)
 		for _, allowedRole := range allowed {
-			if roleStr == allowedRole {
+			if roleStr == string(allowedRole) {
 				c.Next()
 				return
 			}

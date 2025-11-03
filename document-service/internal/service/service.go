@@ -32,7 +32,7 @@ type DocumentService struct {
 	repo              repository.DocumentRepository
 	fileClient        clients.FileStorageClient
 	interactionClient clients.InteractionClient
-	userClient        clients.UserClient
+	profileClient     clients.ProfileClient
 	categoryClient    clients.CategoryClient
 	logger            *slog.Logger
 }
@@ -42,7 +42,7 @@ func NewDocumentService(
 	repo repository.DocumentRepository,
 	fileClient clients.FileStorageClient,
 	interactionClient clients.InteractionClient,
-	userClient clients.UserClient,
+	profileClient clients.ProfileClient,
 	categoryClient clients.CategoryClient,
 	logger *slog.Logger,
 ) *DocumentService {
@@ -50,7 +50,7 @@ func NewDocumentService(
 		repo:              repo,
 		fileClient:        fileClient,
 		interactionClient: interactionClient,
-		userClient:        userClient,
+		profileClient:     profileClient,
 		categoryClient:    categoryClient,
 		logger:            logger,
 	}
@@ -172,7 +172,7 @@ func (s *DocumentService) ListDocuments(ctx context.Context, params dto.ListDocu
 	// Конкурентно запрашиваем данные у других сервисов.
 	g, gCtx := errgroup.WithContext(ctx)
 	var interactions map[int64]clients.InteractionData
-	var authors map[int64]clients.UserInfo
+	var authors map[int64]clients.ProfileInfo
 	var categories map[int64]clients.CategoryInfo
 
 	g.Go(func() error {
@@ -186,7 +186,7 @@ func (s *DocumentService) ListDocuments(ctx context.Context, params dto.ListDocu
 
 	g.Go(func() error {
 		var err error
-		authors, err = s.userClient.GetUsersInfo(gCtx, authorIDs)
+		authors, err = s.profileClient.GetProfilesInfo(gCtx, authorIDs)
 		if err != nil {
 			return fmt.Errorf("failed to get user data: %w", err)
 		}
@@ -225,7 +225,7 @@ func (s *DocumentService) GetDocumentDetails(ctx context.Context, docID int64, u
 	g, gCtx := errgroup.WithContext(ctx)
 
 	var interactions map[int64]clients.InteractionData
-	var authors map[int64]clients.UserInfo
+	var authors map[int64]clients.ProfileInfo
 	var fileInfo *clients.FileInfo
 	var categories map[int64]clients.CategoryInfo
 	// --- Запрос к interaction-service ---
@@ -244,7 +244,7 @@ func (s *DocumentService) GetDocumentDetails(ctx context.Context, docID int64, u
 		// Собираем все ID пользователей (пока только автор)
 		// В будущем здесь могут быть ID авторов комментариев и т.д.
 		userIDsToFetch := []int64{doc.AuthorID}
-		authors, err = s.userClient.GetUsersInfo(gCtx, userIDsToFetch)
+		authors, err = s.profileClient.GetProfilesInfo(gCtx, userIDsToFetch)
 		if err != nil {
 			return fmt.Errorf("failed to get user data: %w", err)
 		}
@@ -385,7 +385,7 @@ func (s *DocumentService) DeleteDocument(ctx context.Context, id int64, userID i
 }
 
 // Вспомогательная функция для маппинга
-func (s *DocumentService) mapDocumentToResponse(doc *models.Document, interaction clients.InteractionData, authors map[int64]clients.UserInfo, fileInfo *clients.FileInfo, categories map[int64]clients.CategoryInfo) *dto.DocumentResponse {
+func (s *DocumentService) mapDocumentToResponse(doc *models.Document, interaction clients.InteractionData, authors map[int64]clients.ProfileInfo, fileInfo *clients.FileInfo, categories map[int64]clients.CategoryInfo) *dto.DocumentResponse {
 
 	var visibleTo interface{}
 	if len(doc.VisibleTo) == 0 {
@@ -412,15 +412,18 @@ func (s *DocumentService) mapDocumentToResponse(doc *models.Document, interactio
 			AuthorID:   comment.Author.ID,
 			AuthorName: commentAuthorName,
 			Text:       comment.Text,
-			CreatedAt:  comment.CreatedAt.Format(time.RFC3339),
+			CreatedAt:  comment.CreatedAt.Format(time.RFC3339),  
 		}
 	}
-
+	authorName := strings.TrimSpace(fmt.Sprintf("%s %s", authors[doc.AuthorID].FirstName, authors[doc.AuthorID].LastName))
+	if authorName == "" { 
+		authorName = "Unknown User"
+	}
 	return &dto.DocumentResponse{
 		ID:                  doc.ID,
 		Title:               doc.Title,
 		AuthorID:            doc.AuthorID,
-		AuthorName:          authors[doc.AuthorID].Name,
+		AuthorName:          authorName,
 		CreatedAt:           doc.CreatedAt.Format(time.RFC3339),
 		CategoryID:          doc.CategoryID,
 		CategoryName:        categoryName,
@@ -453,15 +456,15 @@ func (s *DocumentService) collectIDs(docs []models.Document) (docIDs, authorIDs 
 	return
 }
 
-func (s *DocumentService) mapDocsToResponseList(docs []models.Document, interactions map[int64]clients.InteractionData, authors map[int64]clients.UserInfo, categories map[int64]clients.CategoryInfo) []dto.DocumentListItemResponse {
+func (s *DocumentService) mapDocsToResponseList(docs []models.Document, interactions map[int64]clients.InteractionData, profiles map[int64]clients.ProfileInfo, categories map[int64]clients.CategoryInfo) []dto.DocumentListItemResponse {
 	response := make([]dto.DocumentListItemResponse, len(docs))
 	for i, doc := range docs {
 
 		interactionData := interactions[doc.ID]
-		authorInfo := authors[doc.AuthorID]
-		authorName := "Unknown User"
-		if authorInfo.Name != "" {
-			authorName = authorInfo.Name
+		authorInfo := profiles[doc.AuthorID]
+		authorName := strings.TrimSpace(fmt.Sprintf("%s %s", authorInfo.FirstName, authorInfo.LastName))
+		if authorName == "" {
+			authorName = "Unknown User"
 		}
 		categoryInfo := categories[doc.CategoryID]
 		categoryName := "Unknown Category"

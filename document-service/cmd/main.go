@@ -58,8 +58,8 @@ func main() {
 			func(cfg *config.Config) clients.InteractionClient {
 				return clients.NewHTTPInteractionClient(cfg.InteractionServiceURL)
 			},
-			func(cfg *config.Config) clients.UserClient {
-				return clients.NewMockUserClient(cfg.UserServiceURL)
+			func(cfg *config.Config) clients.ProfileClient {
+				return clients.NewHTTPProfileClient(cfg.ProfileServiceURL)
 			},
 			func(cfg *config.Config) clients.CategoryClient {
 				return clients.NewHTTPCategoryClient(cfg.CategoryServiceURL)
@@ -75,15 +75,15 @@ func main() {
 			func(cfg *config.Config, s *service.DocumentService, log *slog.Logger) *handler.Handler {
 				return handler.NewHandler(s, cfg.JWTSecret, log)
 			},
-			handler.NewRouter, 
+			handler.NewRouter,
 		),
 
 		// --- Логирование самого Fx ---
-		fx.WithLogger(func(log *slog.Logger) fxevent.Logger { 
+		fx.WithLogger(func(log *slog.Logger) fxevent.Logger {
 			return &fxevent.SlogLogger{Logger: log}
 		}),
 
-		// --- Потребители (Invoke) --- 
+		// --- Потребители (Invoke) ---
 		fx.Invoke(invokeMigrations),
 		fx.Invoke(runServer),
 	)

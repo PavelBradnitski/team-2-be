@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,7 +34,7 @@ type UserService struct {
 	repo          repository.UserRepository
 	authService   *AuthService
 	notifyService *NotificationService
-	profileClient *clients.ProfileServiceClient
+	profileClient clients.ProfileServiceClient
 	log           *slog.Logger
 }
 
@@ -42,7 +43,7 @@ func NewUserService(
 	repo repository.UserRepository,
 	authSvc *AuthService,
 	notifySvc *NotificationService,
-	profileClient *clients.ProfileServiceClient,
+	profileClient clients.ProfileServiceClient,
 	log *slog.Logger,
 ) *UserService {
 	return &UserService{
@@ -121,18 +122,18 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 		return nil, errors.New("отсутствует токен авторизации")
 	}
 
-	profileID, err := s.profileClient.CreateProfile(ctx, args.FirstName, args.LastName, authToken)
+	profileID, err := s.profileClient.CreateProfile(ctx, args.FirstName, args.LastName)
 	if err != nil {
 		s.log.Error("Не удалось создать профиль в profile-service", slog.Any("error", err))
 		return nil, errors.New("внутренняя ошибка сервера: не удалось создать профиль")
 	}
 	s.log.Info("Профиль успешно создан в profile-service",
 		slog.Int64("profile_id", profileID))
-
+	profileIDStr := strconv.Itoa(int(profileID))
 	defer func() {
 		if err != nil {
 			s.log.Warn("Произошла ошибка, запускается компенсация: удаление профиля", slog.Int64("profile_id", profileID))
-			if compensationErr := s.profileClient.DeleteProfile(context.Background(), profileID, authToken); compensationErr != nil {
+			if compensationErr := s.profileClient.DeleteProfile(context.Background(), profileIDStr); compensationErr != nil {
 				s.log.Error("КРИТИЧЕСКАЯ ОШИБКА: Компенсация не удалась. Профиль может остаться 'осиротевшим'",
 					slog.Int64("profile_id", profileID),
 					slog.Any("compensation_error", compensationErr),
@@ -218,10 +219,11 @@ func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilte
 		)
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
-	profileIDs := make([]int64, 0, len(users))
+	profileIDs := make([]string, 0, len(users))
 	for _, u := range users {
 		if u.ProfileId != 0 {
-			profileIDs = append(profileIDs, u.ProfileId)
+			profileIDStr := strconv.FormatInt(u.ProfileId, 10)
+			profileIDs = append(profileIDs, profileIDStr)
 		}
 	}
 
@@ -233,7 +235,7 @@ func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilte
 	}
 
 	// 4. Делаем ОДИН запрос к profile-service
-	profilesMap, err := s.profileClient.GetProfilesByIDs(ctx, profileIDs, authToken)
+	profilesMap, err := s.profileClient.GetProfilesByIDs(ctx, profileIDs)
 	if err != nil {
 		s.log.Error("Не удалось получить данные из profile-service", slog.Any("error", err))
 		// В этом случае мы можем решить вернуть пользователей без имен, а не падать с ошибкой.
