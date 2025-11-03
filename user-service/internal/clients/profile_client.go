@@ -15,8 +15,8 @@ import (
 
 // DTO для запроса и ответа от profile-service
 type createProfileRequest struct {
-	FirstName string `json:"first_name"`
-	LastName  string `json:"last_name"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
 }
 
 type createProfileResponse struct {
@@ -26,8 +26,8 @@ type createProfileResponse struct {
 // ProfileInfo - структура для одного профиля в ответе от сервиса.
 type ProfileInfo struct {
 	ID        int64   `json:"id"`
-	FirstName string  `json:"first_name"`
-	LastName  string  `json:"last_name"`
+	FirstName string  `json:"firstName"`
+	LastName  string  `json:"lastName"`
 	AvatarURL *string `json:"avatar_url,omitempty"`
 }
 

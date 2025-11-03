@@ -2,9 +2,23 @@ services:
   app:
     build: .
     ports:
-      - "8080:8080"
+      - "8084:8084"
     env_file:
       - .env
+    environment:
+      PROFILE_SERVICE_PORT: "8084"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: it-camp-2025-team-2
+      DB_PASSWORD: Rq67Wg9hjbz8rSLb
+      DB_NAME: it_camp_2025_team_2_db
+      MINIO_ENDPOINT: minio:9000
+      MINIO_PUBLIC_ENDPOINT: localhost:9000
+      MINIO_ACCESS_KEY_ID: AKIAVPBAXI6YH2LBXAMU
+      MINIO_SECRET_ACCESS_KEY: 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
+      MINIO_BUCKET_NAME: avatars
+      MINIO_USE_SSL: "false"
+      JWT_SECRET_KEY: super-secret
     # Теперь app зависит от db и minio
     depends_on:
       db:

@@ -53,24 +53,24 @@
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "http://localhost:8080/api/v1/profile/user-admin-01",
+                    "raw": "http://localhost:8084/api/v1/profile/1",
 					"protocol": "http",
 					"host": [
 						"localhost"
 					],
-					"port": "8080",
+                    "port": "8084",
 					"path": [
 						"api",
 						"v1",
 						"profile",
-						"user-admin-01"
+						"1"
 					]
 				}
 			},
 			"response": []
 		},
 		{
-			"name": "Updater",
+			"name": "UpdateProfile",
 			"request": {
 				"auth": {
 					"type": "bearer",
@@ -86,7 +86,7 @@
 				"header": [],
 				"body": {
 					"mode": "raw",
-					"raw": "{\r\n    \"first_name\":\"Ivan\",\r\n    \"last_name\":\"Updatedski\"\r\n}",
+					"raw": "{\r\n    \"firstName\": \"Ivan\",\r\n    \"lastName\": \"Updatedski\"\r\n}",
 					"options": {
 						"raw": {
 							"language": "json"
@@ -94,24 +94,24 @@
 					}
 				},
 				"url": {
-					"raw": "http://localhost:8080/api/v1/profile/user-admin-01",
+                    "raw": "http://localhost:8084/api/v1/profile/1",
 					"protocol": "http",
 					"host": [
 						"localhost"
 					],
-					"port": "8080",
+                    "port": "8084",
 					"path": [
 						"api",
 						"v1",
 						"profile",
-						"user-admin-01"
+						"1"
 					]
 				}
 			},
 			"response": []
 		},
 		{
-			"name": "DeleteAvatar",
+			"name": "DeletePhoto",
 			"request": {
 				"auth": {
 					"type": "bearer",
@@ -130,18 +130,18 @@
 					"raw": ""
 				},
 				"url": {
-					"raw": "http://localhost:8080/api/v1/profile/user-admin-01/avatar",
+                    "raw": "http://localhost:8084/api/v1/profile/1/photo",
 					"protocol": "http",
 					"host": [
 						"localhost"
 					],
-					"port": "8080",
+                    "port": "8084",
 					"path": [
 						"api",
 						"v1",
 						"profile",
-						"user-admin-01",
-						"avatar"
+						"1",
+						"photo"
 					]
 				}
 			},
