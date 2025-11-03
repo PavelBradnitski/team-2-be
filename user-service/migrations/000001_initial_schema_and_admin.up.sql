@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
     status        user_status NOT NULL,
     created_at    TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at    TIMESTAMP WITH TIME ZONE NOT NULL,
-    CONSTRAINT fk_users_profile FOREIGN KEY (profile_id) REFERENCES profile(id) ON DELETE CASCADE
+    CONSTRAINT fk_users_profile FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
 );
 
 -- Индекс для быстрого поиска по email
