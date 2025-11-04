@@ -137,7 +137,6 @@ func (r *PostgresUserRepository) List(ctx context.Context, filter UserFilter) ([
 	if filter.Offset > 0 {
 		queryBuilder.WriteString(fmt.Sprintf(" OFFSET $%d", argId))
 		args = append(args, filter.Offset)
-		argId++
 	}
 	finalQuery := queryBuilder.String()
 	r.log.Debug("Выполнение запроса на получение списка пользователей", slog.String("sql", finalQuery), slog.Any("args", args))

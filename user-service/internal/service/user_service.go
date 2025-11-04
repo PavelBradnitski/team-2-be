@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/clients"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/contextkeys"
@@ -147,7 +148,11 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 		s.log.Error("Ошибка начала транзакции", slog.Any("error", err))
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
-	defer tx.Rollback(ctx)
+	defer func() {
+		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+			s.log.Error("Не удалось откатить транзакцию", slog.Any("error", err))
+		}
+	}()
 	now := time.Now()
 
 	user := &models.User{
