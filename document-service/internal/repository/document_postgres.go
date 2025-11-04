@@ -57,7 +57,6 @@ func (r *PostgresRepository) GetWithFilters(ctx context.Context, params GetDocum
 	if len(params.VisibleTo) > 0 {
 		conditions = append(conditions, fmt.Sprintf("(cardinality(visible_to) = 0 OR visible_to && $%d)", argID))
 		args = append(args, params.VisibleTo)
-		argID++
 	}
 
 	if len(conditions) > 0 {
