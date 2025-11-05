@@ -26,4 +26,5 @@ type User struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 	FirstName    string     `json:"-"`
 	LastName     string     `json:"-"`
+	AvatarURL    *string    `json:"-"`
 }

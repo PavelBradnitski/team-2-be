@@ -46,7 +46,7 @@ func main() {
 		fx.Provide(
 			fx.Annotate(
 				func(cfg *config.Config) string {
-					return cfg.App.FrontendURL
+					return cfg.App.FrontendURL + "/login"
 				},
 				fx.ResultTags(`name:"frontendURL"`), // Имя совпадает с тегом в NotificationServiceParams
 			),
