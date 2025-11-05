@@ -16,6 +16,18 @@ definitions:
     - last_name
     - role
     type: object
+  handler.ListUsersResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/handler.UserResponse'
+        type: array
+      has_more:
+        type: boolean
+      next_cursor:
+        description: ID последнего элемента, или 0 если это конец
+        type: integer
+    type: object
   handler.LoginRequest:
     properties:
       email:
@@ -190,10 +202,10 @@ paths:
       - auth
   /users:
     get:
-      description: Возвращает список пользователей с возможностью поиска и пагинации.
-        Доступно всем авторизованным пользователям.
+      description: Возвращает список пользователей с поиском и курсорной пагинацией
+        (для "бесконечной прокрутки").
       parameters:
-      - description: Строка для поиска по ID, имени, фамилии, email
+      - description: Строка для поиска по ID и email
         in: query
         name: search
         type: string
@@ -201,19 +213,18 @@ paths:
         in: query
         name: limit
         type: integer
-      - description: Смещение для пагинации (по умолчанию 0)
+      - description: ID пользователя, после которого нужно начать выборку. Для первой
+          страницы не указывается.
         in: query
-        name: offset
+        name: cursor
         type: integer
       produces:
       - application/json
       responses:
         "200":
-          description: Список пользователей
+          description: Список пользователей с информацией для пагинации
           schema:
-            items:
-              $ref: '#/definitions/handler.UserResponse'
-            type: array
+            $ref: '#/definitions/handler.ListUsersResponse'
         "400":
           description: Некорректные параметры запроса
           schema:
@@ -237,7 +248,7 @@ paths:
             type: object
       security:
       - ApiKeyAuth: []
-      summary: Получить список пользователей
+      summary: Получить список пользователей (с курсорной пагинацией)
       tags:
       - users
     post:

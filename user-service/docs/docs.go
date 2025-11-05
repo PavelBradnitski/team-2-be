@@ -197,18 +197,18 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Возвращает список пользователей с возможностью поиска и пагинации. Доступно всем авторизованным пользователям.",
+                "description": "Возвращает список пользователей с поиском и курсорной пагинацией (для \"бесконечной прокрутки\").",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "users"
                 ],
-                "summary": "Получить список пользователей",
+                "summary": "Получить список пользователей (с курсорной пагинацией)",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Строка для поиска по ID, имени, фамилии, email",
+                        "description": "Строка для поиска по ID и email",
                         "name": "search",
                         "in": "query"
                     },
@@ -220,19 +220,16 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "Смещение для пагинации (по умолчанию 0)",
-                        "name": "offset",
+                        "description": "ID пользователя, после которого нужно начать выборку. Для первой страницы не указывается.",
+                        "name": "cursor",
                         "in": "query"
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Список пользователей",
+                        "description": "Список пользователей с информацией для пагинации",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/handler.UserResponse"
-                            }
+                            "$ref": "#/definitions/handler.ListUsersResponse"
                         }
                     },
                     "400": {
@@ -564,6 +561,24 @@ const docTemplate = `{
                 },
                 "role": {
                     "type": "string"
+                }
+            }
+        },
+        "handler.ListUsersResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/handler.UserResponse"
+                    }
+                },
+                "has_more": {
+                    "type": "boolean"
+                },
+                "next_cursor": {
+                    "description": "ID последнего элемента, или 0 если это конец",
+                    "type": "integer"
                 }
             }
         },
