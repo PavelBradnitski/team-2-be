@@ -1,6 +1,8 @@
 package handler
 
-import "time"
+import (
+	"time"
+)
 
 // CreateUserRequest определяет структуру JSON-тела для создания пользователя.
 type CreateUserRequest struct {
@@ -25,4 +27,11 @@ type UserResponse struct {
 // UpdateUserRoleRequest определяет тело запроса для смены роли.
 type UpdateUserRoleRequest struct {
 	Role string `json:"role" binding:"required"`
+}
+
+// ListUsersResponse определяет структуру ответа для списка пользователей с пагинацией.
+type ListUsersResponse struct {
+	Data       []UserResponse `json:"data"`
+	NextCursor int64          `json:"next_cursor"` // ID последнего элемента, или 0 если это конец
+	HasMore    bool           `json:"has_more"`
 }

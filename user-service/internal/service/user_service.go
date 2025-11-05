@@ -18,6 +18,13 @@ import (
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
 )
 
+// ListUsersResult - структура для возврата результата из сервиса.
+type ListUsersResult struct {
+	Users      []models.User
+	NextCursor int64
+	HasMore    bool
+}
+
 var (
 	ErrEmailExists         = errors.New("пользователь с таким email уже существует")
 	ErrInvalidEmail        = errors.New("невалидный email")
@@ -210,7 +217,7 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 }
 
 // ListUsers возвращает список пользователей на основе заданного фильтра.
-func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilter) ([]models.User, error) {
+func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilter) (*ListUsersResult, error) {
 	if filter.Limit == 0 {
 		filter.Limit = 20
 	}
@@ -224,6 +231,21 @@ func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilte
 		)
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
+
+	hasMore := false
+	if len(users) > filter.Limit {
+		hasMore = true
+		users = users[:filter.Limit]
+	}
+
+	if len(users) == 0 {
+		return &ListUsersResult{
+			Users:      []models.User{},
+			NextCursor: 0,
+			HasMore:    false,
+		}, nil
+	}
+
 	profileIDs := make([]string, 0, len(users))
 	for _, u := range users {
 		if u.ProfileId != 0 {
@@ -232,21 +254,23 @@ func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilte
 		}
 	}
 
-	// 3. Извлекаем токен из контекста
 	authToken, ok := ctx.Value(contextkeys.AuthTokenKey).(string)
 	if !ok || authToken == "" {
 		s.log.Error("Критическая ошибка: токен авторизации не найден в контексте")
 		return nil, errors.New("отсутствует токен авторизации")
 	}
 
-	// 4. Делаем ОДИН запрос к profile-service
 	profilesMap, err := s.profileClient.GetProfilesByIDs(ctx, profileIDs)
 	if err != nil {
 		s.log.Error("Не удалось получить данные из profile-service", slog.Any("error", err))
 		// В этом случае мы можем решить вернуть пользователей без имен, а не падать с ошибкой.
 		// Это делает наш сервис более устойчивым к недоступности profile-service.
 		// Просто логируем ошибку и возвращаем то, что есть.
-		return users, nil // Возвращаем неполные данные
+		return &ListUsersResult{
+			Users:      users,
+			NextCursor: 0,
+			HasMore:    false,
+		}, nil // Возвращаем неполные данные
 	}
 
 	enrichedUsers := make([]models.User, len(users))
@@ -259,7 +283,18 @@ func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilte
 		enrichedUsers[i] = enrichedUser
 	}
 
-	return enrichedUsers, nil
+	var nextCursor int64 = 0
+	if hasMore {
+		// Курсором для следующего запроса будет ID последнего элемента.
+		nextCursor = enrichedUsers[len(enrichedUsers)-1].ID
+	}
+
+	result := &ListUsersResult{
+		Users:      enrichedUsers, // Здесь уже обогащенные пользователи
+		NextCursor: nextCursor,
+		HasMore:    hasMore,
+	}
+	return result, nil
 }
 
 // GetUserByID находит одного пользователя по ID и обогащает его данными из profile-service.
