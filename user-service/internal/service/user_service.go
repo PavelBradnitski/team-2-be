@@ -262,6 +262,43 @@ func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilte
 	return enrichedUsers, nil
 }
 
+// GetUserByID находит одного пользователя по ID и обогащает его данными из profile-service.
+func (s *UserService) GetUserByID(ctx context.Context, userID int64) (*models.User, error) {
+	user, err := s.repo.FindByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	if user.ProfileId == 0 {
+		s.log.Warn("У пользователя отсутствует ProfileId", slog.Int64("user_id", userID))
+		return user, nil
+	}
+	profileIDStr := strconv.FormatInt(user.ProfileId, 10)
+
+	profilesMap, err := s.profileClient.GetProfilesByIDs(ctx, []string{profileIDStr})
+	if err != nil {
+		s.log.Error(
+			"Не удалось получить данные из profile-service для одного пользователя",
+			slog.Int64("user_id", userID),
+			slog.Int64("profile_id", user.ProfileId),
+			slog.Any("error", err),
+		)
+		// Важное решение: мы не падаем с ошибкой, а возвращаем частичные данные.
+		// Это делает наш сервис более устойчивым.
+		return user, nil
+	}
+
+	if profile, ok := profilesMap[user.ProfileId]; ok {
+		user.FirstName = profile.FirstName
+		user.LastName = profile.LastName
+		user.AvatarURL = profile.AvatarURL
+	} else {
+		s.log.Warn("profile-service не вернул данные для профиля", slog.Int64("profile_id", user.ProfileId))
+	}
+
+	return user, nil
+}
+
 // UpdateUserRole обновляет роль для указанного пользователя.
 func (s *UserService) UpdateUserRole(ctx context.Context, userID int64, newRole string) (*models.User, error) {
 	if !roles.IsValid(newRole) {

@@ -177,6 +177,50 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 	c.JSON(http.StatusOK, responses)
 }
 
+// GetUserByID godoc
+// @Summary Получить информацию о пользователе по ID
+// @Description Возвращает полную информацию о пользователе, включая данные из profile-service.
+// @Tags users
+// @Produce  json
+// @Param   id   path      int  true "ID пользователя"
+// @Success 200 {object} UserResponse "Информация о пользователе"
+// @Failure 400 {object} object{error=string} "Некорректный ID"
+// @Failure 401 {object} object{error=string} "Ошибка аутентификации"
+// @Failure 404 {object} object{error=string} "Пользователь не найден"
+// @Failure 500 {object} object{error=string} "Внутренняя ошибка сервера"
+// @Security ApiKeyAuth
+// @Router /users/{id} [get]
+func (h *UserHandler) GetUserByID(c *gin.Context) {
+	idStr := c.Param("id")
+	userID, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "некорректный ID пользователя"})
+		return
+	}
+
+	user, err := h.userService.GetUserByID(c.Request.Context(), userID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "пользователь не найден"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "внутренняя ошибка сервера"})
+		return
+	}
+
+	response := UserResponse{
+		ID:        user.ID,
+		FirstName: user.FirstName,
+		LastName:  user.LastName,
+		AvatarURL: user.AvatarURL,
+		Email:     user.Email,
+		Role:      string(user.Role),
+		Status:    string(user.Status),
+		CreatedAt: user.CreatedAt,
+	}
+	c.JSON(http.StatusOK, response)
+}
+
 // UpdateUserRole godoc
 // @Summary Изменить роль пользователя
 // @Description Изменяет роль указанного пользователя. Доступно только администраторам.

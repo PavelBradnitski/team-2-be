@@ -37,6 +37,7 @@ func SetupRouter(cfg *config.Config, userHandler *UserHandler, authHandler *Auth
 		usersAPI.Use(AuthMiddleware(authService))
 		{
 			usersAPI.GET("", userHandler.ListUsers)
+			usersAPI.GET("/:id", userHandler.GetUserByID)
 			usersAPI.POST("", RoleAuthMiddleware(roles.Admin), userHandler.CreateUser)
 			usersAPI.PUT("/:id/role", RoleAuthMiddleware(roles.Admin), userHandler.UpdateUserRole)
 		}
