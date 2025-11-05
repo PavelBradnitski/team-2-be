@@ -97,14 +97,14 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 }
 
 // ListUsers godoc
-// @Summary Получить список пользователей
-// @Description Возвращает список пользователей с возможностью поиска и пагинации. Доступно всем авторизованным пользователям.
+// @Summary Получить список пользователей (с курсорной пагинацией)
+// @Description Возвращает список пользователей с поиском и курсорной пагинацией (для "бесконечной прокрутки").
 // @Tags users
 // @Produce  json
-// @Param   search query string false "Строка для поиска по ID, имени, фамилии, email"
-// @Param   limit  query int false "Количество записей на странице (по умолчанию 20)"
-// @Param   offset query int false "Смещение для пагинации (по умолчанию 0)"
-// @Success 200 {array} handler.UserResponse "Список пользователей"
+// @Param   search query string false "Строка для поиска по ID и email"
+// @Param   limit  query int    false "Количество записей на странице (по умолчанию 20)"
+// @Param   cursor query int64  false "ID пользователя, после которого нужно начать выборку. Для первой страницы не указывается."
+// @Success 200 {object} handler.ListUsersResponse "Список пользователей с информацией для пагинации"
 // @Failure 400 {object} object{error=string} "Некорректные параметры запроса"
 // @Failure 401 {object} object{error=string} "Ошибка аутентификации"
 // @Failure 500 {object} object{error=string} "Внутренняя ошибка сервера"
@@ -118,8 +118,7 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 		filter.Search = &searchQuery
 	}
 
-	limitStr := c.DefaultQuery("limit", "20")  // 20 по умолчанию
-	offsetStr := c.DefaultQuery("offset", "0") // 0 по умолчанию
+	limitStr := c.DefaultQuery("limit", "20") // 20 по умолчанию
 
 	limit, err := strconv.Atoi(limitStr)
 	if err != nil || limit < 0 {
@@ -133,19 +132,16 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 	}
 	filter.Limit = limit
 
-	offset, err := strconv.Atoi(offsetStr)
-	if err != nil || offset < 0 {
-		h.log.Warn(
-			"Некорректный параметр offset в query",
-			slog.String("offset_value", offsetStr),
-			slog.Any("error", err),
-		)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректный параметр offset"})
+	cursorStr := c.DefaultQuery("cursor", "0")
+	cursor, err := strconv.ParseInt(cursorStr, 10, 64)
+	if err != nil || cursor < 0 {
+		h.log.Warn("Некорректный параметр cursor", slog.String("cursor_value", cursorStr), slog.Any("error", err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректный параметр cursor"})
 		return
 	}
-	filter.Offset = offset
+	filter.Cursor = cursor
 
-	users, err := h.userService.ListUsers(c.Request.Context(), filter)
+	result, err := h.userService.ListUsers(c.Request.Context(), filter)
 	if err != nil {
 		h.log.Error(
 			"Необработанная ошибка из UserService при получении списка пользователей",
@@ -156,11 +152,10 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 		return
 	}
 
-	responses := make([]UserResponse, 0, len(users))
-	for _, user := range users {
+	responses := make([]UserResponse, 0, len(result.Users))
+	for _, user := range result.Users {
 		responses = append(responses, UserResponse{
-			ID: user.ID,
-			// ProfileId: user.ProfileId,
+			ID:        user.ID,
 			FirstName: user.FirstName,
 			LastName:  user.LastName,
 			Email:     user.Email,
@@ -170,11 +165,11 @@ func (h *UserHandler) ListUsers(c *gin.Context) {
 		})
 	}
 
-	if responses == nil {
-		responses = make([]UserResponse, 0)
-	}
-
-	c.JSON(http.StatusOK, responses)
+	c.JSON(http.StatusOK, ListUsersResponse{
+		Data:       responses,
+		NextCursor: result.NextCursor,
+		HasMore:    result.HasMore,
+	})
 }
 
 // GetUserByID godoc

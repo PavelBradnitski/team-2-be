@@ -13,9 +13,9 @@ var ErrNotFound = errors.New("запись не найдена")
 
 // UserFilter определяет параметры для фильтрации и пагинации списка пользователей.
 type UserFilter struct {
-	Search *string
-	Limit  int
-	Offset int
+	Search *string // Поиск по строке
+	Limit  int     // Количество записей для загрузки
+	Cursor int64   // ID пользователя, после которого нужно начать выборку (для курсорной пагинации)
 }
 
 // UserRepository определяет методы для взаимодействия с хранилищем пользователей.
