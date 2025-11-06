@@ -7,7 +7,7 @@ PROJECT_NAME=team-2-be
 
 # Перечисляем все наши сервисы здесь.
 # Это единственное место, которое нужно будет обновлять при добавлении нового сервиса.
-SERVICES := user-service file-storage-service document-service interaction-service profile-service category-service
+SERVICES := user-service file-storage-service document-service interaction-service profile-service category-service api-gateway
 
 # .PHONY указывает, что эти цели не являются файлами. Это улучшает производительность.
 .PHONY: all build up down logs ps tidy vendor help
