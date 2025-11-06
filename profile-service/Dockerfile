@@ -11,6 +11,7 @@ COPY vendor/ ./vendor/
 
 COPY . .
 
+COPY migrations ./migrations
 
 RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o profile-server ./cmd/main.go
 
