@@ -1,6 +1,7 @@
 go 1.24.1
 
 use (
+	./api-gateway
 	./category-service
 	./document-service
 	./file-storage-service
