@@ -1,24 +1,19 @@
 FROM golang:1.24-alpine AS builder
 WORKDIR /app
 
-# --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
+# --- Копируем все необходимые файлы СЕРВИСА ---
 
-COPY user-service/go.mod user-service/go.sum ./
+COPY go.mod go.sum ./
 
-# Копируем исходный код
-COPY user-service/ ./
+COPY . .
 
-# Собираем приложение (правильное имя бинарника)
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o user-server ./cmd/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o user-server ./cmd/main.go
 
 FROM alpine:latest
-RUN apk --no-cache add ca-certificates
 WORKDIR /app
 
-# Копируем бинарник (правильное имя!)
 COPY --from=builder /app/user-server .
 
-# Копируем миграции
 COPY --from=builder /app/migrations ./migrations
 
 EXPOSE 8080
