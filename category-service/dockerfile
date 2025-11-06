@@ -3,13 +3,13 @@ WORKDIR /app
 
 # --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
 
-COPY category-service/go.mod category-service/go.sum ./
+COPY go.mod go.sum ./
 
-COPY category-service/vendor/ ./vendor/
+COPY vendor/ ./vendor/
 
-COPY category-service/ ./
+COPY . .
 
-COPY category-service/migrations ./migrations
+COPY migrations ./migrations
 
 RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o category-server ./cmd/main.go
 

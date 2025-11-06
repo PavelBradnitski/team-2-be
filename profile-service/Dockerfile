@@ -3,16 +3,14 @@ FROM golang:1.25-alpine AS builder
 
 WORKDIR /app
 
-# --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
+# --- Копируем все необходимые файлы СЕРВИСА ---
 
-COPY profile-service/go.mod profile-service/go.sum ./
+COPY go.mod go.sum ./
 
-COPY profile-service/vendor/ ./vendor/
+COPY vendor/ ./vendor/
 
-COPY profile-service/ ./
+COPY . .
 
-# Скачиваем зависимости
-RUN go mod download
 
 RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o profile-server ./cmd/main.go
 
@@ -23,10 +21,8 @@ FROM alpine:latest
 RUN apk --no-cache add ca-certificates
 WORKDIR /app
 
-# Копируем бинарник
 COPY --from=builder /app/profile-server .
 
-# Копируем миграции
 COPY --from=builder /app/migrations ./migrations
 
 EXPOSE 8084

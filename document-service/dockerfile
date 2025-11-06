@@ -1,26 +1,23 @@
 # team-2-be/file-storage-service/Dockerfile
 FROM golang:1.24-alpine AS builder
 WORKDIR /app
+# --- Копируем все необходимые файлы СЕРВИСА ---
+COPY go.mod go.sum ./
 
-RUN apk add --no-cache git
+COPY vendor/ ./vendor/
 
-RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
+COPY . .
 
-COPY document-service/go.mod document-service/go.sum ./
+COPY migrations ./migrations
 
-COPY document-service/vendor/ ./vendor/
-
-COPY document-service/ ./
-
-COPY document-service/migrations ./migrations
-
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o document-server ./cmd/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -a -mod=vendor -installsuffix cgo -o document-server ./cmd/main.go
 
 # --- Финальный образ ---
 FROM scratch
 WORKDIR /app
 
 COPY --from=builder /app/document-server .
+
 COPY --from=builder /app/migrations ./migrations
 
 EXPOSE 8082

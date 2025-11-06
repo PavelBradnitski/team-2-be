@@ -1,13 +1,13 @@
 # --- Этап сборки ---
 FROM golang:1.24-alpine AS builder
 WORKDIR /app
-# --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
+# --- Копируем все необходимые файлы СЕРВИСА ---
 
-COPY api-gateway/go.mod api-gateway/go.sum ./
+COPY go.mod go.sum ./
 
-COPY api-gateway/vendor/ ./vendor/
+COPY vendor/ ./vendor/
 
-COPY api-gateway/ ./
+COPY . .
 
 RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o api-gateway-server ./cmd/main.go
 
