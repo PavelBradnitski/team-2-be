@@ -11,19 +11,23 @@ COPY profile-service/vendor/ ./vendor/
 
 COPY profile-service/ ./
 
-COPY profile-service/migrations ./migrations
+# Скачиваем зависимости
+RUN go mod download
 
 RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o profile-server ./cmd/main.go
 
 # --- Финальный образ ---
 FROM scratch
 
+FROM alpine:latest
+RUN apk --no-cache add ca-certificates
 WORKDIR /app
 
+# Копируем бинарник
 COPY --from=builder /app/profile-server .
 
+# Копируем миграции
 COPY --from=builder /app/migrations ./migrations
 
 EXPOSE 8084
-
 CMD ["./profile-server"]

@@ -113,31 +113,33 @@ func (r *PostgresUserRepository) List(ctx context.Context, filter UserFilter) ([
 
 	args := make([]interface{}, 0)
 	argId := 1
+	whereClauses := make([]string, 0)
 
-	// Динамически добавляем условие WHERE, если есть поисковый запрос
+	if filter.Cursor > 0 {
+		whereClauses = append(whereClauses, fmt.Sprintf("id > $%d", argId))
+		args = append(args, filter.Cursor)
+		argId++
+	}
+
 	if filter.Search != nil && *filter.Search != "" {
-		// PostgreSQL не поддерживает ILIKE для числовых типов, поэтому кастуем id к text
-		queryBuilder.WriteString(fmt.Sprintf(`
-            WHERE (email ILIKE $%d OR id::text ILIKE $%d)
-        `, argId, argId))
-		// Для ILIKE нужно обернуть строку в %
+		whereClauses = append(whereClauses, fmt.Sprintf("(email ILIKE $%d OR id::text ILIKE $%d)", argId, argId))
 		args = append(args, "%"+*filter.Search+"%")
 		argId++
 	}
-
+	if len(whereClauses) > 0 {
+		queryBuilder.WriteString(" WHERE " + strings.Join(whereClauses, " AND "))
+	}
 	// Добавляем сортировку для консистентного результата
 	queryBuilder.WriteString(" ORDER BY id ASC")
 
-	// Добавляем пагинацию
+	var queryLimit int
 	if filter.Limit > 0 {
+		queryLimit = filter.Limit + 1
 		queryBuilder.WriteString(fmt.Sprintf(" LIMIT $%d", argId))
-		args = append(args, filter.Limit)
+		args = append(args, queryLimit)
 		argId++
 	}
-	if filter.Offset > 0 {
-		queryBuilder.WriteString(fmt.Sprintf(" OFFSET $%d", argId))
-		args = append(args, filter.Offset)
-	}
+
 	finalQuery := queryBuilder.String()
 	r.log.Debug("Выполнение запроса на получение списка пользователей", slog.String("sql", finalQuery), slog.Any("args", args))
 	rows, err := r.db.Query(ctx, finalQuery, args...)
