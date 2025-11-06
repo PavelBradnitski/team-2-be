@@ -3,20 +3,7 @@ FROM golang:1.24-alpine AS builder
 
 WORKDIR /app
 
-# RUN apk add --no-cache git
-
-# RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
-
-# COPY user-service/go.mod user-service/go.sum ./
-
-# COPY user-service/ ./
-
-# COPY user-service/migrations ./migrations
-
-# RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
-#     git config --global credential.helper store && \
-#     go mod download && \
-#     CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o auth-server ./cmd/
+# --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
 
 COPY user-service/go.mod user-service/go.sum ./
 

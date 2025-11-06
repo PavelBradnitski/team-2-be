@@ -1,6 +1,8 @@
 FROM golang:1.24-alpine AS builder
 WORKDIR /app
 
+# --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
+
 COPY interaction-service/go.mod interaction-service/go.sum ./
 
 COPY interaction-service/vendor/ ./vendor/
@@ -11,6 +13,7 @@ COPY interaction-service/migrations ./migrations
 
 RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o interaction-server ./cmd/main.go
 
+# --- Финальный образ ---
 FROM scratch
 WORKDIR /app
 
