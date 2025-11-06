@@ -14,7 +14,7 @@ COPY document-service/ ./
 
 COPY document-service/migrations ./migrations
 
-RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o document-server ./cmd/main.go 
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o document-server ./cmd/main.go
 
 # --- Финальный образ ---
 FROM scratch
