@@ -1,40 +1,24 @@
-# --- ЭТАП СБОРКИ (BUILDER) ---
 FROM golang:1.24-alpine AS builder
-
 WORKDIR /app
 
-# RUN apk add --no-cache git
-
-# RUN go env -w GOPRIVATE=gitlab.ihub-2pmgames.by
-
-# COPY user-service/go.mod user-service/go.sum ./
-
-# COPY user-service/ ./
-
-# COPY user-service/migrations ./migrations
-
-# RUN --mount=type=secret,id=git-credentials,target=/root/.git-credentials \
-#     git config --global credential.helper store && \
-#     go mod download && \
-#     CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o auth-server ./cmd/
-
+# Копируем зависимости
 COPY user-service/go.mod user-service/go.sum ./
 
-COPY user-service/vendor/ ./vendor/
-
+# Копируем исходный код
 COPY user-service/ ./
 
-COPY user-service/migrations ./migrations
+# Собираем приложение (правильное имя бинарника)
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o user-server ./cmd/main.go
 
-RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o auth-server ./cmd/
-
-
-# --- ЭТАП РЕЛИЗА (RELEASE) ---
-FROM scratch
+FROM alpine:latest
+RUN apk --no-cache add ca-certificates
 WORKDIR /app
 
-COPY --from=builder /app/auth-server .
+# Копируем бинарник (правильное имя!)
+COPY --from=builder /app/user-server .
+
+# Копируем миграции
 COPY --from=builder /app/migrations ./migrations
 
 EXPOSE 8080
-CMD ["./auth-server"]
+CMD ["./user-server"]

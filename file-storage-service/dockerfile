@@ -16,7 +16,7 @@ COPY file-storage-service/ ./
 COPY file-storage-service/migrations ./migrations
 
 # Путь к main.go теперь относительный скопированных файлов
-RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o file-storage-server ./cmd/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o file-storage-server ./cmd/main.go
 
 # --- Финальный образ ---
 FROM scratch

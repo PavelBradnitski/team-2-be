@@ -17,7 +17,7 @@ func SetupRouter(cfg *config.Config, userHandler *UserHandler, authHandler *Auth
 
 	// Настройка CORS
 	corsConfig := cors.DefaultConfig()
-	corsConfig.AllowOrigins = []string{cfg.App.FrontendURL}
+	corsConfig.AllowOrigins = []string{cfg.App.FrontendURL, "http://localhost:5173"}
 	corsConfig.AllowMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
 	corsConfig.AllowHeaders = []string{"Origin", "Content-Type", "Accept", "Authorization"}
 	corsConfig.AllowCredentials = true
