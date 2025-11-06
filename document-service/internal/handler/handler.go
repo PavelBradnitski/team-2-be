@@ -36,7 +36,7 @@ func NewHandler(s *service.DocumentService, jwtSecret string, logger *slog.Logge
 // RegisterRoutes регистрирует все маршруты для сервиса документов.
 func (h *Handler) RegisterRoutes(router *gin.Engine) {
 	router.Use(h.loggingMiddleware())
-	api := router.Group("/api")
+	api := router.Group("/api/v1")
 	{
 		authorized := api.Group("/")
 		authorized.Use(h.authMiddleware())

@@ -1,7 +1,8 @@
 FROM golang:1.24-alpine AS builder
 WORKDIR /app
 
-# Копируем зависимости
+# --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
+
 COPY user-service/go.mod user-service/go.sum ./
 
 # Копируем исходный код

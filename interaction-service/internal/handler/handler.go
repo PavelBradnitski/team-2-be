@@ -45,7 +45,7 @@ func (h *Handler) RegisterRoutes(router *gin.Engine) {
 		internalRoutes.GET("/interactions/counts", h.getInteractionCounts)
 		internalRoutes.GET("/interactions/data", h.getInteractionData)
 	}
-	api := router.Group("/api")
+	api := router.Group("/api/v1")
 	{
 		// Группа, требующая авторизации
 		authorized := api.Group("/")

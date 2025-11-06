@@ -1,21 +1,17 @@
-# team-2-be/file-storage-service/Dockerfile
 FROM golang:1.24-alpine AS builder
 WORKDIR /app
 
 # --- Копируем все необходимые файлы ОТНОСИТЕЛЬНО КОРНЯ ПРОЕКТА ---
 
-# Копируем go.mod/sum нашего сервиса
 COPY category-service/go.mod category-service/go.sum ./
 
 COPY category-service/vendor/ ./vendor/
 
-# Копируем исходники нашего сервиса
 COPY category-service/ ./
 
 COPY category-service/migrations ./migrations
 
-# Путь к main.go теперь относительный скопированных файлов
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o category-server ./cmd/main.go
+RUN CGO_ENABLED=0 GOOS=linux go build -mod=vendor -a -installsuffix cgo -o category-server ./cmd/main.go
 
 # --- Финальный образ ---
 FROM scratch
