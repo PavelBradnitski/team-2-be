@@ -124,7 +124,7 @@ build-and-push:user-service:
     - cd ..
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - export DOCKER_BUILDKIT=1
-    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/user-service:latest" -f user-service/Dockerfile --push .
+    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/user-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/user-service:latest" -f user-service/Dockerfile --push user-service
   only: [main]
 
 build-and-push:file-storage-service:
@@ -146,7 +146,7 @@ build-and-push:file-storage-service:
     - cd ..
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - export DOCKER_BUILDKIT=1
-    - docker buildx build -t "$CI_REGISTRY_IMAGE/file-storage-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/file-storage-service:latest" -f file-storage-service/Dockerfile --push .
+    - docker buildx build -t "$CI_REGISTRY_IMAGE/file-storage-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/file-storage-service:latest" -f file-storage-service/Dockerfile --push file-storage-service
   only: [main]
 
 build-and-push:document-service:
@@ -168,7 +168,7 @@ build-and-push:document-service:
     - cd ..
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - export DOCKER_BUILDKIT=1
-    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/document-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/document-service:latest" -f document-service/Dockerfile --push .
+    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/document-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/document-service:latest" -f document-service/Dockerfile --push document-service
   only: [main]
 
 build-and-push:category-service:
@@ -190,7 +190,7 @@ build-and-push:category-service:
     - cd ..
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - export DOCKER_BUILDKIT=1
-    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/category-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/category-service:latest" -f category-service/Dockerfile --push .
+    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/category-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/category-service:latest" -f category-service/Dockerfile --push category-service
   only: [main]
 
 build-and-push:interaction-service:
@@ -212,7 +212,7 @@ build-and-push:interaction-service:
     - cd ..
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - export DOCKER_BUILDKIT=1
-    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/interaction-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/interaction-service:latest" -f interaction-service/Dockerfile --push .
+    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/interaction-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/interaction-service:latest" -f interaction-service/Dockerfile --push interaction-service
   only: [main]
 
 build-and-push:profile-service:
@@ -234,5 +234,5 @@ build-and-push:profile-service:
     - cd ..
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER $CI_REGISTRY --password-stdin
     - export DOCKER_BUILDKIT=1
-    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/profile-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/profile-service:latest" -f profile-service/Dockerfile --push .
+    - docker buildx build --secret id=git-credentials,src=ci_git_credentials -t "$CI_REGISTRY_IMAGE/profile-service:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/profile-service:latest" -f profile-service/Dockerfile --push profile-service
   only: [main]
