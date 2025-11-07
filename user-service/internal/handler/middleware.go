@@ -13,7 +13,7 @@ import (
 )
 
 // AuthMiddleware создает middleware для проверки JWT аутентификации.
-func AuthMiddleware(authService *service.AuthService) gin.HandlerFunc {
+func AuthMiddleware(authService service.AuthServiceProvider) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {

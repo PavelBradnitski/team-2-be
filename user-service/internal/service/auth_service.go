@@ -38,6 +38,17 @@ type AuthServiceParams struct {
 	JWTSecret string `name:"jwtSecret"` // Указываем имя для строки
 }
 
+// AuthServiceProvider определяет контракт для сервиса аутентификации.
+type AuthServiceProvider interface {
+	SetPassword(ctx context.Context, token, password string) error
+	Login(ctx context.Context, email, password string) (string, error)
+	GenerateSetPasswordToken(userID int64) (string, error)
+	ValidateAccessToken(tokenString string) (*AuthClaims, error)
+}
+
+// Статическая проверка, что *AuthService удовлетворяет интерфейсу.
+var _ AuthServiceProvider = (*AuthService)(nil)
+
 // AuthService инкапсулирует логику аутентификации.
 type AuthService struct {
 	log       *slog.Logger

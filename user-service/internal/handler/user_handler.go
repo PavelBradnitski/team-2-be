@@ -14,11 +14,11 @@ import (
 // UserHandler инкапсулирует логику обработки HTTP-запросов для пользователей.
 type UserHandler struct {
 	log         *slog.Logger
-	userService *service.UserService
+	userService service.UserServiceProvider
 }
 
 // NewUserHandler создает новый экземпляр UserHandler.
-func NewUserHandler(log *slog.Logger, userService *service.UserService) *UserHandler {
+func NewUserHandler(log *slog.Logger, userService service.UserServiceProvider) *UserHandler {
 	return &UserHandler{
 		log:         log,
 		userService: userService,
