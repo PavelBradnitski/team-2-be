@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -69,6 +70,41 @@ func RoleAuthMiddleware(allowedRoles ...roles.Role) gin.HandlerFunc {
 
 		if !isAllowed {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "недостаточно прав для выполнения операции"})
+			return
+		}
+
+		c.Next()
+	}
+}
+
+// RequireSelfOrAdminMiddleware проверяет, что запрашиваемый ресурс принадлежит
+// аутентифицированному пользователю, или что пользователь является администратором.
+// Он сравнивает ID из токена с ID из параметра URL (:id).
+func RequireSelfOrAdminMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userRoleValue, _ := c.Get(string(contextkeys.UserRoleKey))
+		authenticatedUserIDValue, _ := c.Get(string(contextkeys.UserIDKey))
+
+		if role, ok := userRoleValue.(string); ok && roles.Role(role) == roles.Admin {
+			c.Next()
+			return
+		}
+
+		authenticatedUserID, ok := authenticatedUserIDValue.(int64)
+		if !ok {
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "Неверный тип ID пользователя в контексте"})
+			return
+		}
+
+		requestedUserIDStr := c.Param("id")
+		requestedUserID, err := strconv.ParseInt(requestedUserIDStr, 10, 64)
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "ID пользователя в URL должен быть числом"})
+			return
+		}
+
+		if authenticatedUserID != requestedUserID {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Доступ запрещен: вы не можете просматривать профиль другого пользователя"})
 			return
 		}
 
