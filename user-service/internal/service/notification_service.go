@@ -9,6 +9,8 @@ import (
 	"go.uber.org/fx"
 )
 
+type smtpSendMailFunc func(addr string, a smtp.Auth, from string, to []string, msg []byte) error
+
 type NotificationServiceParams struct {
 	fx.In
 
@@ -17,11 +19,16 @@ type NotificationServiceParams struct {
 	FrontendURL string `name:"frontendURL"`
 }
 
+type NotificationServiceProvider interface {
+	SendSetPasswordEmail(toEmail, token string) error
+}
+
 // NotificationService отвечает за отправку уведомлений (например, email).
 type NotificationService struct {
 	log         *slog.Logger
 	smtpConfig  config.SMTPConfig
 	frontendURL string
+	sendMailFn  smtpSendMailFunc
 }
 
 // NewNotificationService создает новый экземпляр NotificationService.
@@ -30,6 +37,7 @@ func NewNotificationService(params NotificationServiceParams) *NotificationServi
 		log:         params.Log,
 		smtpConfig:  params.SMTPConfig,
 		frontendURL: params.FrontendURL,
+		sendMailFn:  smtp.SendMail,
 	}
 }
 
@@ -57,7 +65,7 @@ func (s *NotificationService) SendSetPasswordEmail(toEmail, token string) error 
 		slog.String("smtp_host", s.smtpConfig.Host),
 	)
 
-	err := smtp.SendMail(addr, nil, s.smtpConfig.Sender, []string{toEmail}, msg)
+	err := s.sendMailFn(addr, nil, s.smtpConfig.Sender, []string{toEmail}, msg)
 
 	if err != nil {
 		s.log.Error(

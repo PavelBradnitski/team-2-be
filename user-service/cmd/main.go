@@ -77,9 +77,24 @@ func main() {
 
 		// Сервисы
 		fx.Provide(clients.NewProfileServiceClient),
-		fx.Provide(service.NewAuthService),
-		fx.Provide(service.NewNotificationService),
-		fx.Provide(service.NewUserService),
+		fx.Provide(
+			fx.Annotate(
+				service.NewAuthService,
+				fx.As(new(service.AuthServiceProvider)),
+			),
+		),
+		fx.Provide(
+			fx.Annotate(
+				service.NewNotificationService,
+				fx.As(new(service.NotificationServiceProvider)),
+			),
+		),
+		fx.Provide(
+			fx.Annotate(
+				service.NewUserService,
+				fx.As(new(service.UserServiceProvider)),
+			),
+		),
 
 		// Хендлеры
 		fx.Provide(handler.NewUserHandler),

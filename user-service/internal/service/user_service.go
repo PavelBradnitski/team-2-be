@@ -37,11 +37,21 @@ var (
 
 var isAlphaRegex = regexp.MustCompile(`^[\p{L}]+$`)
 
+type UserServiceProvider interface {
+	CreateUser(ctx context.Context, args CreateUserArgs) (*models.User, error)
+	ListUsers(ctx context.Context, filter repository.UserFilter) (*ListUsersResult, error)
+	GetUserByID(ctx context.Context, userID int64) (*models.User, error)
+	UpdateUserRole(ctx context.Context, userID int64, newRole string) (*models.User, error)
+}
+
+// Убедимся, что наша конкретная реализация *UserService удовлетворяет этому интерфейсу.
+var _ UserServiceProvider = (*UserService)(nil)
+
 // UserService содержит бизнес-логику для управления пользователями.
 type UserService struct {
 	repo          repository.UserRepository
-	authService   *AuthService
-	notifyService *NotificationService
+	authService   AuthServiceProvider
+	notifyService NotificationServiceProvider
 	profileClient clients.ProfileServiceClient
 	log           *slog.Logger
 }
@@ -49,8 +59,8 @@ type UserService struct {
 // NewUserService создает новый экземпляр UserService.
 func NewUserService(
 	repo repository.UserRepository,
-	authSvc *AuthService,
-	notifySvc *NotificationService,
+	authSvc AuthServiceProvider,
+	notifySvc NotificationServiceProvider,
 	profileClient clients.ProfileServiceClient,
 	log *slog.Logger,
 ) *UserService {
@@ -150,16 +160,14 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 		}
 	}()
 
-	tx, err := s.repo.BeginTx(ctx)
+	var tx pgx.Tx
+	tx, err = s.repo.BeginTx(ctx)
 	if err != nil {
 		s.log.Error("Ошибка начала транзакции", slog.Any("error", err))
 		return nil, errors.New("внутренняя ошибка сервера")
 	}
-	defer func() {
-		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
-			s.log.Error("Не удалось откатить транзакцию", slog.Any("error", err))
-		}
-	}()
+	defer tx.Rollback(ctx)
+
 	now := time.Now()
 
 	user := &models.User{
@@ -171,7 +179,7 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 		UpdatedAt: now,
 	}
 
-	if err := s.repo.CreateInTx(ctx, tx, user); err != nil {
+	if err = s.repo.CreateInTx(ctx, tx, user); err != nil {
 		s.log.Error(
 			"Ошибка создания пользователя в транзакции",
 			slog.String("email", user.Email),
@@ -202,15 +210,14 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 	s.log.Info("Пользователь успешно создан и сохранен в БД", slog.Int64("user_id", user.ID), slog.String("email", user.Email))
 	// TODO: добавить механизм повтора или отправки воркеру
 	// Отправляем email
-	err = s.notifyService.SendSetPasswordEmail(user.Email, token)
-	if err != nil {
+	notifyErr := s.notifyService.SendSetPasswordEmail(user.Email, token)
+	if notifyErr != nil {
 		s.log.Warn(
 			"Не удалось отправить письмо для установки пароля",
 			slog.String("email", user.Email),
 			slog.String("token", token),
-			slog.Any("error", err),
+			slog.Any("error", notifyErr),
 		)
-		err = nil // это ошибка не требует отката в defer
 	}
 
 	return user, nil

@@ -13,11 +13,11 @@ import (
 // AuthHandler отвечает за обработку запросов аутентификации.
 type AuthHandler struct {
 	log         *slog.Logger
-	authService *service.AuthService
+	authService service.AuthServiceProvider
 }
 
 // NewAuthHandler создает новый экземпляр AuthHandler.
-func NewAuthHandler(log *slog.Logger, authService *service.AuthService) *AuthHandler {
+func NewAuthHandler(log *slog.Logger, authService service.AuthServiceProvider) *AuthHandler {
 	return &AuthHandler{
 		log:         log,
 		authService: authService,

@@ -11,7 +11,7 @@ import (
 )
 
 // SetupRouter настраивает и возвращает экземпляр Gin роутера.
-func SetupRouter(cfg *config.Config, userHandler *UserHandler, authHandler *AuthHandler, authService *service.AuthService) *gin.Engine {
+func SetupRouter(cfg *config.Config, userHandler *UserHandler, authHandler *AuthHandler, authService service.AuthServiceProvider) *gin.Engine {
 	router := gin.Default()
 
 	// Настройка роутов
