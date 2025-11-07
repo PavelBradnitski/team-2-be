@@ -1,0 +1,30 @@
+# Этот файл будет использоваться для быстрой работы без локальной сборки
+# Он переопределяет инструкции сборки из основного docker-compose.yml
+services:
+  api-gateway:
+    image: registry.ihub-2pmgames.by/it-camp-2025/team-2-be/api-gateway:latest
+    build: {} # Пустой build отменяет build из основного файла
+
+  user-service:
+    image: registry.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service:latest
+    build: {}
+
+  profile-service:
+    image: registry.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service:latest
+    build: {}
+
+  file-storage-service:
+    image: registry.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service:latest
+    build: {}
+
+  document-service:
+    image: registry.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service:latest
+    build: {}
+
+  interaction-service:
+    image: registry.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service:latest
+    build: {}
+
+  category-service:
+    image: registry.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service:latest
+    build: {}
