@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime/multipart"
 	"net/textproto"
+	"strings"
 	"testing"
+	"time"
 
 	minio "github.com/minio/minio-go/v7"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/dto"
@@ -67,10 +70,12 @@ func (f *fakeRepo) UpdateAvatar(ctx context.Context, id int64, avatarURL *string
 }
 
 type fakeStorage struct {
-	bucketExists bool
-	putObjectErr error
-	lastObject   string
-	removed      string
+	bucketExists    bool
+	putObjectErr    error
+	presignedURLErr error
+	lastObject      string
+	removed         string
+	presignedURLFor string
 }
 
 func (s *fakeStorage) BucketExists(ctx context.Context, bucketName string) (bool, error) {
@@ -101,6 +106,14 @@ func (s *fakeStorage) PutObject(ctx context.Context, bucketName, objectName stri
 func (s *fakeStorage) RemoveObject(ctx context.Context, bucketName, objectName string, opts minio.RemoveObjectOptions) error {
 	s.removed = objectName
 	return nil
+}
+
+func (s *fakeStorage) GetPresignedURL(ctx context.Context, objectName string, expires time.Duration) (string, error) {
+	if s.presignedURLErr != nil {
+		return "", s.presignedURLErr
+	}
+	s.presignedURLFor = objectName
+	return fmt.Sprintf("https://fake-storage.com/presigned/%s?expires=%s", objectName, expires), nil
 }
 
 func TestProfileService_UpdateProfile(t *testing.T) {
@@ -151,15 +164,30 @@ func TestProfileService_UploadPhoto(t *testing.T) {
 		Header:   textproto.MIMEHeader{"Content-Type": []string{"image/png"}},
 	}
 
-	url, err := svc.UploadPhoto(context.Background(), 42, file, header)
+	returnedURL, err := svc.UploadPhoto(context.Background(), 42, file, header)
+	// Assert
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
-	if repo.profile.AvatarURL == nil || *repo.profile.AvatarURL != url {
-		t.Fatalf("avatar URL was not stored in repository")
+
+	if !strings.Contains(returnedURL, "presigned") {
+		t.Errorf("expected a presigned URL to be returned, but got %s", returnedURL)
 	}
+
+	if repo.profile.AvatarURL == nil {
+		t.Fatal("avatar object name was not stored in repository (is nil)")
+	}
+
+	if strings.HasPrefix(*repo.profile.AvatarURL, "http") {
+		t.Errorf("expected object name to be stored in repo, but got a full URL: %s", *repo.profile.AvatarURL)
+	}
+
 	if storage.lastObject == "" {
-		t.Fatalf("expected minio PutObject to be called")
+		t.Fatal("expected storage.PutObject to be called")
+	}
+
+	if *repo.profile.AvatarURL != storage.lastObject {
+		t.Errorf("object name in repo (%s) does not match object name in storage (%s)", *repo.profile.AvatarURL, storage.lastObject)
 	}
 }
 

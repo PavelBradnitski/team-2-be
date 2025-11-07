@@ -9,6 +9,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -32,6 +33,7 @@ type ObjectStorage interface {
 	SetBucketPolicy(ctx context.Context, bucketName, policy string) error
 	PutObject(ctx context.Context, bucketName, objectName string, reader io.Reader, objectSize int64, opts minio.PutObjectOptions) (minio.UploadInfo, error)
 	RemoveObject(ctx context.Context, bucketName, objectName string, opts minio.RemoveObjectOptions) error
+	GetPresignedURL(ctx context.Context, objectName string, expires time.Duration) (string, error)
 }
 
 func NewProfileService(
@@ -88,6 +90,7 @@ func (s *ProfileService) CreateProfile(ctx context.Context, req dto.CreateProfil
 }
 
 func (s *ProfileService) GetProfile(ctx context.Context, userID int64) (*dto.ProfileResponse, error) {
+	const op = "service.GetProfile"
 	profile, err := s.repo.GetByUserID(ctx, userID)
 	if err != nil {
 		if err == repository.ErrProfileNotFound {
@@ -95,18 +98,47 @@ func (s *ProfileService) GetProfile(ctx context.Context, userID int64) (*dto.Pro
 		}
 		return nil, fmt.Errorf("get profile by user id: %w", err)
 	}
-	return toProfileResponse(profile), nil
+
+	response := toProfileResponse(profile)
+	if profile.AvatarURL != nil && *profile.AvatarURL != "" {
+		objectName := *profile.AvatarURL
+
+		expires := time.Hour * 24
+
+		presignedURL, err := s.minio.GetPresignedURL(ctx, objectName, expires)
+		if err != nil {
+			s.logger.Error("failed to generate presigned url for profile", "op", op, "objectName", objectName, "error", err)
+			response.AvatarURL = nil
+		} else {
+			response.AvatarURL = &presignedURL
+		}
+	}
+	return response, nil
 }
 
 func (s *ProfileService) GetProfiles(ctx context.Context, ids []int64) (map[string]dto.ProfileResponse, error) {
+	const op = "service.GetProfiles"
 	profiles, err := s.repo.GetByIDs(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("get profiles by ids: %w", err)
 	}
 
 	result := make(map[string]dto.ProfileResponse, len(profiles))
+	expires := time.Hour * 24
 	for _, profile := range profiles {
-		result[strconv.FormatInt(profile.ID, 10)] = *toProfileResponse(profile)
+		response := toProfileResponse(profile)
+
+		if profile.AvatarURL != nil && *profile.AvatarURL != "" {
+			objectName := *profile.AvatarURL
+			presignedURL, err := s.minio.GetPresignedURL(ctx, objectName, expires)
+			if err != nil {
+				s.logger.Error("failed to generate presigned url for batch get", "op", op, "objectName", objectName, "error", err)
+				response.AvatarURL = nil
+			} else {
+				response.AvatarURL = &presignedURL
+			}
+		}
+		result[strconv.FormatInt(profile.ID, 10)] = *response
 	}
 	return result, nil
 }
@@ -151,11 +183,18 @@ func (s *ProfileService) UploadPhoto(ctx context.Context, userID int64, file mul
 		return "", fmt.Errorf("get profile by user id: %w", err)
 	}
 
-	url := s.buildPublicURL(objectName)
-	if err := s.repo.UpdateAvatar(ctx, profile.ID, &url); err != nil {
+	if err := s.repo.UpdateAvatar(ctx, profile.ID, &objectName); err != nil {
 		return "", fmt.Errorf("save avatar url: %w", err)
 	}
-	return url, nil
+
+	expires := time.Hour * 1
+	presignedURL, err := s.minio.GetPresignedURL(ctx, objectName, expires)
+	if err != nil {
+		s.logger.Error("failed to generate presigned url after upload", "op", "UploadPhoto", "error", err)
+		return "", nil
+	}
+
+	return presignedURL, nil
 }
 
 func (s *ProfileService) DeletePhoto(ctx context.Context, userID int64) error {
@@ -195,18 +234,6 @@ func buildObjectName(userID int64, filename string) string {
 		base = "avatar"
 	}
 	return fmt.Sprintf("%d-%s-%s%s", userID, uuid.NewString(), slugify(base), extension)
-}
-
-func (s *ProfileService) buildPublicURL(objectName string) string {
-	endpoint := s.minioCfg.PublicEndpoint
-	if endpoint == "" {
-		endpoint = s.minioCfg.Endpoint
-	}
-	scheme := "http"
-	if s.minioCfg.UseSSL {
-		scheme = "https"
-	}
-	return fmt.Sprintf("%s://%s/%s/%s", scheme, endpoint, s.minioCfg.Bucket, objectName)
 }
 
 func slugify(value string) string {

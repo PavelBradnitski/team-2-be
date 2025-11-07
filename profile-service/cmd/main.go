@@ -9,16 +9,17 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/minio/minio-go/v7"
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxevent"
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/handler"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/service"
+	pkgminio "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/storage"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/config"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/logger"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/migrations"
-	pkgminio "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/minio"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/postgres"
 )
 
@@ -60,8 +61,8 @@ func main() {
 			func(cfg *config.Config) config.MinioConfig {
 				return cfg.Minio
 			},
-			func(cfg config.MinioConfig) (service.ObjectStorage, error) {
-				return pkgminio.NewClient(cfg)
+			func(cfg config.MinioConfig, log *slog.Logger) (service.ObjectStorage, error) {
+				return pkgminio.NewClient(cfg, log)
 			},
 			func(pool *pgxpool.Pool, logger *slog.Logger) repository.ProfileRepository {
 				return repository.NewPostgresProfileRepository(pool, logger)
@@ -85,10 +86,31 @@ func applyMigrations(log *slog.Logger, cfg config.PostgresConfig) error {
 	return migrations.Apply(log, cfg)
 }
 
-func prepareMinioBucket(lc fx.Lifecycle, service *service.ProfileService) {
+// prepareMinioBucket теперь зависит от интерфейса ObjectStorage, а не от сервиса.
+// Это более правильно с точки зрения разделения ответственности.
+func prepareMinioBucket(lc fx.Lifecycle, storage service.ObjectStorage, cfg config.MinioConfig, log *slog.Logger) {
 	lc.Append(fx.Hook{
 		OnStart: func(ctx context.Context) error {
-			return service.EnsureMinioSetup(ctx)
+			// Используем методы нашего интерфейса
+			exists, err := storage.BucketExists(ctx, cfg.Bucket)
+			if err != nil {
+				log.Error("ошибка проверки существования бакета", "bucket", cfg.Bucket, "error", err)
+				return fmt.Errorf("failed to check bucket existence: %w", err)
+			}
+			if !exists {
+				log.Info("бакет не найден, создаем новый", "bucket", cfg.Bucket)
+				err = storage.MakeBucket(ctx, cfg.Bucket, minio.MakeBucketOptions{})
+				if err != nil {
+					log.Error("ошибка создания бакета", "bucket", cfg.Bucket, "error", err)
+					return fmt.Errorf("failed to create bucket: %w", err)
+				}
+				log.Info("бакет успешно создан", "bucket", cfg.Bucket)
+
+			} else {
+				log.Info("бакет уже существует, создание не требуется", "bucket", cfg.Bucket)
+			}
+
+			return nil
 		},
 	})
 }
