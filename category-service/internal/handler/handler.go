@@ -23,20 +23,20 @@ import (
 type HandlerParams struct {
 	fx.In
 
-	Service *service.CategoryService
+	Service service.ICategoryService
 	Log     *slog.Logger
 	Config  *config.Config
 }
 
 type Handler struct {
-	service   *service.CategoryService
+	Service   service.ICategoryService
 	log       *slog.Logger
 	jwtSecret string
 }
 
 func NewHandler(p HandlerParams) *Handler {
 	return &Handler{
-		service:   p.Service,
+		Service:   p.Service,
 		log:       p.Log,
 		jwtSecret: p.Config.JWTSecret,
 	}
@@ -97,7 +97,7 @@ func (h *Handler) createCategory(c *gin.Context) {
 		return
 	}
 
-	id, err := h.service.CreateCategory(c.Request.Context(), input, userRole)
+	id, err := h.Service.CreateCategory(c.Request.Context(), input, userRole)
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrForbidden):
@@ -141,7 +141,7 @@ func (h *Handler) listCategories(c *gin.Context) {
 			ids = append(ids, id)
 		}
 
-		categories, err := h.service.GetCategoriesByIDs(c.Request.Context(), ids)
+		categories, err := h.Service.GetCategoriesByIDs(c.Request.Context(), ids)
 		if err != nil {
 			h.log.Error("Error getting categories by IDs", slog.Any("error", err))
 			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve categories"})
@@ -152,7 +152,7 @@ func (h *Handler) listCategories(c *gin.Context) {
 	}
 
 	// СЦЕНАРИЙ 2: Запрос всех категорий (поведение по умолчанию)
-	categories, err := h.service.ListCategories(c.Request.Context())
+	categories, err := h.Service.ListCategories(c.Request.Context())
 	if err != nil {
 		h.log.Error("Error listing all categories", slog.Any("error", err))
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve categories"})
@@ -179,7 +179,7 @@ func (h *Handler) getCategoryByID(c *gin.Context) {
 		return
 	}
 
-	category, err := h.service.GetCategoryByID(c.Request.Context(), id)
+	category, err := h.Service.GetCategoryByID(c.Request.Context(), id)
 	if err != nil {
 		if errors.Is(err, repository.ErrCategoryNotFound) {
 			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: err.Error()})

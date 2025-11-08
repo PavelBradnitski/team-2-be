@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
@@ -12,8 +11,7 @@ import (
 func NewRouter(h *Handler) *gin.Engine {
 	router := gin.Default()
 
-	// Используем более гибкий CORS middleware
-	router.Use(cors.Default())
+	router.RedirectTrailingSlash = false
 
 	// Регистрация роутов
 	h.RegisterRoutes(router)

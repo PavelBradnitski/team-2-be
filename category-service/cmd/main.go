@@ -48,7 +48,10 @@ func main() {
 				repository.NewPostgresRepository,
 				fx.As(new(repository.CategoryRepository)),
 			),
-			service.NewCategoryService,
+			fx.Annotate(
+				service.NewCategoryService,
+				fx.As(new(service.ICategoryService)),
+			),
 			handler.NewHandler,
 			handler.NewRouter,
 		),
