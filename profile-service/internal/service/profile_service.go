@@ -27,6 +27,17 @@ type ProfileService struct {
 	logger   *slog.Logger
 }
 
+// Service - это интерфейс, определяющий контракт для ProfileService.
+// Handler будет зависеть от этого интерфейса, а не от конкретной структуры.
+type Service interface {
+	CreateProfile(ctx context.Context, req dto.CreateProfileRequest) (int64, error)
+	GetProfile(ctx context.Context, userID int64) (*dto.ProfileResponse, error)
+	UpdateProfile(ctx context.Context, userID int64, req dto.UpdateProfileRequest) (*dto.ProfileResponse, error)
+	UploadPhoto(ctx context.Context, userID int64, file multipart.File, header *multipart.FileHeader) (string, error)
+	DeletePhoto(ctx context.Context, userID int64) error
+	GetProfiles(ctx context.Context, ids []int64) (map[string]dto.ProfileResponse, error)
+}
+
 type ObjectStorage interface {
 	BucketExists(ctx context.Context, bucketName string) (bool, error)
 	MakeBucket(ctx context.Context, bucketName string, opts minio.MakeBucketOptions) error
