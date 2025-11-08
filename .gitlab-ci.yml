@@ -47,6 +47,9 @@ test:file-storage-service:
   stage: test
   image: golang:1.24-alpine
   tags: [shared, docker]
+  services:
+    - name: docker:dind
+      alias: docker
   before_script:
     - apk update && apk add --no-cache git
     - git config --global url."https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.ihub-2pmgames.by".insteadOf "https://gitlab.ihub-2pmgames.by"

@@ -58,11 +58,12 @@ func main() {
 			authorized.Any("/categories/*proxyPath", proxyFunc(categoryProxy))
 			authorized.Any("/comments/*proxyPath", proxyFunc(interactionProxy))
 
-			docsRouter := documentsRouter(docProxy, interactionProxy)
+			docsRouter := documentsRouter(docProxy, interactionProxy) 
+			authorized.Any("/documents", proxyFunc(docProxy))  
 			authorized.Any("/documents/*proxyPath", docsRouter)
 		}
 	}
-
+ 
 	log.Printf("API Gateway is listening on port %s", cfg.GatewayPort)
 	if err := router.Run(":" + cfg.GatewayPort); err != nil {
 		log.Fatalf("Could not start server: %v\n", err)
