@@ -136,15 +136,13 @@ func TestMinioClient_Lifecycle(t *testing.T) {
 		err := client.Delete(ctx, objectName)
 		assert.NoError(t, err)
 
-		// --- ИЗМЕНЕНО: Правильная проверка удаления ---
-		// Пытаемся скачать файл по старой ссылке. Должны получить 404 Not Found.
 		require.NotEmpty(t, presignedURL, "presigned URL must exist from previous test")
 
 		resp, err := http.Get(presignedURL)
 		require.NoError(t, err)
 		defer resp.Body.Close()
 
-		// Assert: Проверяем, что сервер вернул ошибку, что объекта больше нет
+		// Assert
 		assert.Equal(t, http.StatusNotFound, resp.StatusCode)
 	})
 }

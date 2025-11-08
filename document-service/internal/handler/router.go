@@ -18,6 +18,8 @@ func NewRouter(h *Handler, logger *slog.Logger) *gin.Engine {
 	// Добавляем middleware для восстановления после паник
 	router.Use(gin.Recovery())
 
+	router.RedirectTrailingSlash = false
+
 	// Наш кастомный middleware для логирования
 	router.Use(h.loggingMiddleware())
 
