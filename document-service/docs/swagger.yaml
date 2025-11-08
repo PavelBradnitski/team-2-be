@@ -6,6 +6,19 @@ definitions:
         example: 1
         type: integer
     type: object
+  dto.DocumentComment:
+    properties:
+      authorId:
+        type: integer
+      authorName:
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: integer
+      text:
+        type: string
+    type: object
   dto.DocumentListItemResponse:
     properties:
       authorId:
@@ -35,11 +48,65 @@ definitions:
     - categoryId
     - categoryName
     type: object
+  dto.DocumentResponse:
+    properties:
+      authorId:
+        type: integer
+      authorName:
+        type: string
+      categoryId:
+        type: integer
+      categoryName:
+        type: string
+      comments:
+        type: integer
+      commentsList:
+        items:
+          $ref: '#/definitions/dto.DocumentComment'
+        type: array
+      createdAt:
+        type: string
+      fileName:
+        type: string
+      fileSize:
+        type: integer
+      fileUrl:
+        type: string
+      id:
+        type: integer
+      likedBy:
+        items:
+          type: integer
+        type: array
+      likes:
+        type: integer
+      title:
+        type: string
+      viewedBy:
+        items:
+          type: integer
+        type: array
+      viewedByCurrentUser:
+        type: boolean
+      visibleTo:
+        description: Может быть строкой или массивом
+    type: object
   dto.ErrorResponse:
     properties:
       error:
         example: Invalid document ID
         type: string
+    type: object
+  dto.ListDocumentsResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dto.DocumentListItemResponse'
+        type: array
+      hasMore:
+        type: boolean
+      nextCursor:
+        type: integer
     type: object
   dto.PatchDocumentInput:
     properties:
@@ -102,23 +169,30 @@ paths:
         in: query
         name: search
         type: string
-      - description: Field to sort by (title, created_at, category)
+      - description: Filter by Category ID
         in: query
-        name: sort_by
-        type: string
-      - description: Sort order (asc, desc)
+        name: category_id
+        type: integer
+      - description: Number of records per page (default 20)
         in: query
-        name: sort_order
-        type: string
+        name: limit
+        type: integer
+      - description: ID of the document after which to start fetching. Omit for the
+          first page.
+        in: query
+        name: cursor
+        type: integer
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            items:
-              $ref: '#/definitions/dto.DocumentListItemResponse'
-            type: array
+            $ref: '#/definitions/dto.ListDocumentsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
@@ -190,6 +264,47 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       summary: Delete a document
+      tags:
+      - documents
+    get:
+      description: Retrieves detailed information for a specific document, including
+        interactions and author data.
+      parameters:
+      - description: Document ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.DocumentResponse'
+        "400":
+          description: Invalid ID format
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Document not found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal server error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a single document by ID
       tags:
       - documents
     patch:
