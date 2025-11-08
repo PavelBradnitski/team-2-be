@@ -17,12 +17,12 @@ import (
 )
 
 type Handler struct {
-	service   *service.ProfileService
+	service   service.Service
 	logger    *slog.Logger
 	jwtSecret string
 }
 
-func NewHandler(service *service.ProfileService, logger *slog.Logger, jwtSecret string) *Handler {
+func NewHandler(service service.Service, logger *slog.Logger, jwtSecret string) *Handler {
 	return &Handler{
 		service:   service,
 		logger:    logger,
