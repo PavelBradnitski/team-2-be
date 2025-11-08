@@ -118,18 +118,30 @@ func (r *PostgresUserRepository) List(ctx context.Context, filter UserFilter) ([
 	if filter.Cursor > 0 {
 		whereClauses = append(whereClauses, fmt.Sprintf("id > $%d", argId))
 		args = append(args, filter.Cursor)
-		argId++
 	}
 
+	searchClauses := make([]string, 0)
+
 	if filter.Search != nil && *filter.Search != "" {
-		whereClauses = append(whereClauses, fmt.Sprintf("(email ILIKE $%d OR id::text ILIKE $%d)", argId, argId))
+		// Поиск по локальным полям (id, email)
+		searchClauses = append(searchClauses, fmt.Sprintf("(email ILIKE $%d OR id::text ILIKE $%d)", argId, argId))
 		args = append(args, "%"+*filter.Search+"%")
 		argId++
 	}
+
+	if len(filter.ProfileIDs) > 0 {
+		searchClauses = append(searchClauses, fmt.Sprintf("profile_id = ANY($%d)", argId))
+		args = append(args, filter.ProfileIDs)
+		argId++
+	}
+
+	if len(searchClauses) > 0 {
+		whereClauses = append(whereClauses, "("+strings.Join(searchClauses, " OR ")+")")
+	}
+
 	if len(whereClauses) > 0 {
 		queryBuilder.WriteString(" WHERE " + strings.Join(whereClauses, " AND "))
 	}
-	// Добавляем сортировку для консистентного результата
 	queryBuilder.WriteString(" ORDER BY id ASC")
 
 	var queryLimit int
@@ -154,6 +166,7 @@ func (r *PostgresUserRepository) List(ctx context.Context, filter UserFilter) ([
 	}
 	defer rows.Close()
 
+	// Сканирование результатов
 	users := make([]models.User, 0)
 	for rows.Next() {
 		var user models.User

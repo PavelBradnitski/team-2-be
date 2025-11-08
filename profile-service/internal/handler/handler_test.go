@@ -30,6 +30,7 @@ type mockProfileService struct {
 	UploadPhotoFunc   func(ctx context.Context, userID int64, file multipart.File, header *multipart.FileHeader) (string, error)
 	DeletePhotoFunc   func(ctx context.Context, userID int64) error
 	GetProfilesFunc   func(ctx context.Context, ids []int64) (map[string]dto.ProfileResponse, error)
+	SearchByNamesFunc func(ctx context.Context, query string) ([]int64, error)
 }
 
 // Реализуем методы интерфейса, который неявно определен использованием в Handler
@@ -50,6 +51,9 @@ func (m *mockProfileService) DeletePhoto(ctx context.Context, userID int64) erro
 }
 func (m *mockProfileService) GetProfiles(ctx context.Context, ids []int64) (map[string]dto.ProfileResponse, error) {
 	return m.GetProfilesFunc(ctx, ids)
+}
+func (m *mockProfileService) SearchProfiles(ctx context.Context, query string) ([]int64, error) {
+	return m.SearchByNamesFunc(ctx, query)
 }
 
 // authMiddlewareMock - это поддельная middleware, которая имитирует успешную аутентификацию,

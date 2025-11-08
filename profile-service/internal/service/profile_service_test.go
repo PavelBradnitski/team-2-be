@@ -69,6 +69,10 @@ func (f *fakeRepo) UpdateAvatar(ctx context.Context, id int64, avatarURL *string
 	return nil
 }
 
+func (f *fakeRepo) SearchByNames(ctx context.Context, query string) ([]int64, error) {
+	return []int64{1, 2, 3}, nil
+}
+
 type fakeStorage struct {
 	bucketExists    bool
 	putObjectErr    error

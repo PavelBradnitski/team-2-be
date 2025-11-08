@@ -21,6 +21,7 @@ type ProfileRepository interface {
 	GetByUserID(ctx context.Context, userID int64) (*models.Profile, error)
 	UpdateNames(ctx context.Context, id int64, firstName, lastName string) error
 	UpdateAvatar(ctx context.Context, id int64, avatarURL *string) error
+	SearchByNames(ctx context.Context, query string) ([]int64, error)
 }
 
 type PostgresProfileRepository struct {
@@ -134,6 +135,39 @@ func (r *PostgresProfileRepository) GetByUserID(ctx context.Context, userID int6
 	}
 
 	return &profile, nil
+}
+
+func (r *PostgresProfileRepository) SearchByNames(ctx context.Context, query string) ([]int64, error) {
+	sqlQuery := `
+		SELECT id FROM profiles
+		WHERE 
+			first_name ILIKE $1 OR
+			last_name ILIKE $1 OR
+			CONCAT(first_name, ' ', last_name) ILIKE $1
+		LIMIT 100`
+
+	searchPattern := "%" + query + "%"
+
+	rows, err := r.pool.Query(ctx, sqlQuery, searchPattern)
+	if err != nil {
+		return nil, fmt.Errorf("ошибка выполнения поискового запроса: %w", err)
+	}
+	defer rows.Close()
+
+	var profileIDs []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("ошибка сканирования ID профиля: %w", err)
+		}
+		profileIDs = append(profileIDs, id)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("ошибка при итерации результатов поиска: %w", err)
+	}
+
+	return profileIDs, nil
 }
 
 func (r *PostgresProfileRepository) UpdateNames(ctx context.Context, id int64, firstName, lastName string) error {
