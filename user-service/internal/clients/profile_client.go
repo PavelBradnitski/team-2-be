@@ -53,11 +53,16 @@ type httpProfileServiceClient struct {
 	log        *slog.Logger
 }
 
+type SearchProfilesResponse struct {
+	ProfileIDs []int64 `json:"profile_ids"`
+}
+
 // ProfileServiceClient определяет контракт для клиента profile-service.
 type ProfileServiceClient interface {
 	CreateProfile(ctx context.Context, firstName, lastName string) (int64, error)
 	DeleteProfile(ctx context.Context, profileID string) error
 	GetProfilesByIDs(ctx context.Context, profileIDs []string) (map[int64]ProfileInfo, error)
+	SearchProfiles(ctx context.Context, query string) ([]int64, error)
 }
 
 // NewProfileServiceClient создает новый экземпляр клиента.
@@ -208,4 +213,56 @@ func (c *httpProfileServiceClient) GetProfilesByIDs(ctx context.Context, profile
 
 	log.Info("Профили успешно получены", slog.Int("count", len(batchResponse.Profiles)))
 	return batchResponse.Profiles, nil
+}
+
+// SearchProfiles выполняет поиск профилей по имени/фамилии и возвращает слайс их ID.
+func (c *httpProfileServiceClient) SearchProfiles(ctx context.Context, query string) ([]int64, error) {
+	log := c.log.With(slog.String("method", "SearchProfiles"), slog.String("query", query))
+	log.Info("Отправка запроса на поиск профилей")
+
+	fullURL := c.baseURL + "/api/v1/profiles/search"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fullURL, nil)
+	if err != nil {
+		log.Error("Ошибка создания HTTP-запроса", slog.Any("error", err))
+		return nil, fmt.Errorf("ошибка создания запроса к profile-service/search: %w", err)
+	}
+
+	q := req.URL.Query()
+	q.Add("search", query)
+	req.URL.RawQuery = q.Encode()
+
+	if authToken, ok := ctx.Value(contextkeys.AuthTokenKey).(string); ok && authToken != "" {
+		req.Header.Set("Authorization", authToken)
+	}
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		log.Error("Ошибка выполнения HTTP-запроса", slog.Any("error", err))
+		return nil, fmt.Errorf("ошибка при вызове profile-service/search: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		log.Warn("profile-service/search ответил с неожиданным статусом",
+			slog.Int("status_code", resp.StatusCode),
+			slog.String("response_body", string(bodyBytes)),
+		)
+		return nil, fmt.Errorf("profile-service/search ответил с ошибкой: статус %d", resp.StatusCode)
+	}
+
+	var searchResponse SearchProfilesResponse
+	if err := json.NewDecoder(resp.Body).Decode(&searchResponse); err != nil {
+		log.Error("Ошибка декодирования ответа от search", slog.Any("error", err))
+		return nil, fmt.Errorf("ошибка декодирования ответа от profile-service/search: %w", err)
+	}
+
+	// Если сервис вернул `null` вместо пустого слайса, обрабатываем это.
+	if searchResponse.ProfileIDs == nil {
+		log.Debug("Поиск в profile-service не дал результатов, возвращен пустой список ID")
+		return []int64{}, nil
+	}
+
+	log.Info("Поиск в profile-service успешно завершен", slog.Int("found_count", len(searchResponse.ProfileIDs)))
+	return searchResponse.ProfileIDs, nil
 }

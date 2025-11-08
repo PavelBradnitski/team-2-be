@@ -36,6 +36,7 @@ type Service interface {
 	UploadPhoto(ctx context.Context, userID int64, file multipart.File, header *multipart.FileHeader) (string, error)
 	DeletePhoto(ctx context.Context, userID int64) error
 	GetProfiles(ctx context.Context, ids []int64) (map[string]dto.ProfileResponse, error)
+	SearchProfiles(ctx context.Context, query string) ([]int64, error)
 }
 
 type ObjectStorage interface {
@@ -152,6 +153,22 @@ func (s *ProfileService) GetProfiles(ctx context.Context, ids []int64) (map[stri
 		result[strconv.FormatInt(profile.ID, 10)] = *response
 	}
 	return result, nil
+}
+
+func (s *ProfileService) SearchProfiles(ctx context.Context, query string) ([]int64, error) {
+	const op = "service.SearchProfiles"
+
+	trimmedQuery := strings.TrimSpace(query)
+	if len(trimmedQuery) < 2 {
+		return []int64{}, nil
+	}
+
+	profileIDs, err := s.repo.SearchByNames(ctx, trimmedQuery)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+
+	return profileIDs, nil
 }
 
 func (s *ProfileService) UpdateProfile(ctx context.Context, userID int64, req dto.UpdateProfileRequest) (*dto.ProfileResponse, error) {

@@ -48,7 +48,7 @@ func (h *Handler) RegisterRoutes(router *gin.Engine) {
 			profile.POST("/photo", h.uploadPhoto)
 			profile.DELETE("/photo", h.deletePhoto)
 		}
-
+		api.GET("/profiles/search", h.authMiddleware(), h.searchProfiles)
 		api.POST("/profiles/batch-get", h.authMiddleware(), h.batchGetProfiles)
 	}
 }
@@ -106,6 +106,36 @@ func (h *Handler) getProfile(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, profile)
+}
+
+// searchProfiles godoc
+// @Summary Search for profiles
+// @Description Searches for profiles by first name or last name and returns a list of profile IDs.
+// @Tags Profile
+// @Produce json
+// @Param search query string true "Search query string (min 2 characters)"
+// @Success 200 {object} dto.SearchProfilesResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Security BearerAuth
+// @Router /profiles/search [get]
+func (h *Handler) searchProfiles(c *gin.Context) {
+	searchQuery := c.Query("search")
+	// Простая валидация на стороне хендлера
+	if len(searchQuery) < 2 {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "search query must be at least 2 characters long"})
+		return
+	}
+
+	profileIDs, err := h.service.SearchProfiles(c.Request.Context(), searchQuery)
+	if err != nil {
+		h.logger.Error("failed to search profiles", slog.Any("error", err))
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "an internal error occurred"})
+		return
+	}
+
+	c.JSON(http.StatusOK, dto.SearchProfilesResponse{ProfileIDs: profileIDs})
 }
 
 // updateProfile godoc

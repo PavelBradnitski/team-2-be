@@ -31,3 +31,7 @@ type CreateProfileResponse struct {
 type ErrorResponse struct {
 	Error string `json:"error"`
 }
+
+type SearchProfilesResponse struct {
+	ProfileIDs []int64 `json:"profile_ids"`
+}

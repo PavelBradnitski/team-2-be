@@ -165,6 +165,17 @@ func (m *MockProfileServiceClient) GetProfilesByIDs(ctx context.Context, ids []s
 	args := m.Called(ctx, ids)
 	return args.Get(0).(map[int64]clients.ProfileInfo), args.Error(1)
 }
+func (m *MockProfileServiceClient) SearchProfiles(ctx context.Context, query string) ([]int64, error) {
+	args := m.Called(ctx, query)
+
+	var profileIDs []int64
+
+	if ret := args.Get(0); ret != nil {
+		profileIDs = ret.([]int64)
+	}
+
+	return profileIDs, args.Error(1)
+}
 
 // --- СТРУКТУРА ТЕСТОВОГО СЬЮТА ---
 

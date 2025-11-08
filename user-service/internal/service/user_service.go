@@ -229,11 +229,31 @@ func (s *UserService) ListUsers(ctx context.Context, filter repository.UserFilte
 		filter.Limit = 20
 	}
 	s.log.Debug("Получение списка пользователей", slog.Any("filter", filter))
-	users, err := s.repo.List(ctx, filter)
+
+	repoFilter := filter
+
+	if filter.Search != nil && *filter.Search != "" {
+		s.log.Debug("Выполняется поиск в profile-service", slog.String("query", *filter.Search))
+
+		// Предполагается, что у клиента есть метод SearchProfiles
+		profileIDs, err := s.profileClient.SearchProfiles(ctx, *filter.Search)
+		if err != nil {
+			s.log.Warn(
+				"Не удалось выполнить поиск в profile-service, поиск будет выполнен только по локальным данным",
+				slog.Any("error", err),
+			)
+			// Не прерываем выполнение, а просто продолжаем без profileIDs
+		} else {
+			s.log.Debug("Из profile-service получены ID", slog.Any("profile_ids", profileIDs))
+			repoFilter.ProfileIDs = profileIDs
+		}
+	}
+
+	users, err := s.repo.List(ctx, repoFilter)
 	if err != nil {
 		s.log.Error(
 			"Не удалось получить список пользователей из репозитория",
-			slog.Any("filter", filter),
+			slog.Any("filter", repoFilter),
 			slog.Any("error", err),
 		)
 		return nil, errors.New("внутренняя ошибка сервера")
