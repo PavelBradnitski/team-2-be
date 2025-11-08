@@ -13,6 +13,14 @@ import (
 
 var ErrForbidden = errors.New("access denied")
 
+// ICategoryService определяет контракт для сервиса категорий.
+type ICategoryService interface {
+	CreateCategory(ctx context.Context, input dto.CreateCategoryInput, userRole string) (int64, error)
+	ListCategories(ctx context.Context) ([]models.Category, error)
+	GetCategoryByID(ctx context.Context, id int64) (*models.Category, error)
+	GetCategoriesByIDs(ctx context.Context, ids []int64) ([]models.Category, error)
+}
+
 type CategoryService struct {
 	repo repository.CategoryRepository
 }
