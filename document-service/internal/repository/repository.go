@@ -11,10 +11,13 @@ import (
 var ErrDocumentNotFound = errors.New("document not found")
 
 type GetDocumentsParams struct {
-	SearchTerm *string  // Указатель, чтобы отличить пустую строку от отсутствия параметра
+	SearchTerm *string // Указатель, чтобы отличить пустую строку от отсутствия параметра
+	CategoryID *int64
 	VisibleTo  []string // Слайс для фильтрации по нескольким ролям
 	SortBy     string   // Поле для сортировки
 	SortOrder  string   // Порядок сортировки (ASC/DESC)
+	Limit      int      // лимит записей для запроса
+	Cursor     int64    // курсор на последнюю запись
 }
 
 // DocumentRepository определяет методы для взаимодействия с хранилищем документов.
