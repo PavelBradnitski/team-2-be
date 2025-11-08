@@ -17,6 +17,8 @@ func main() {
 	cfg := config.Load()
 	router := gin.Default()
 
+	router.RedirectTrailingSlash = false
+
 	corsConfig := cors.DefaultConfig()
 	corsConfig.AllowOrigins = []string{cfg.App.FrontendURL}
 	corsConfig.AllowMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
@@ -48,6 +50,7 @@ func main() {
 		authorized := api.Group("/")
 		authorized.Use(middleware.JWTAuthentication(cfg.JWTSecret))
 		{
+			authorized.Any("/users", proxyFunc(userProxy))
 			authorized.Any("/users/*proxyPath", proxyFunc(userProxy))
 			authorized.Any("/profile/*proxyPath", proxyFunc(profileProxy))
 			authorized.Any("/profiles/*proxyPath", proxyFunc(profileProxy))

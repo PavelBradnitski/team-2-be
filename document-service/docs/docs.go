@@ -26,6 +26,11 @@ const docTemplate = `{
     "paths": {
         "/documents": {
             "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "description": "Get a list of documents with optional filtering, sorting, and searching",
                 "produces": [
                     "application/json"
@@ -39,16 +44,6 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Search term in document title",
                         "name": "search",
-                        "in": "query"
-                    },
-                    {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "collectionFormat": "multi",
-                        "description": "Filter by user roles",
-                        "name": "visible_to",
                         "in": "query"
                     },
                     {
@@ -70,22 +65,27 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/models.Document"
+                                "$ref": "#/definitions/dto.DocumentListItemResponse"
                             }
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     }
                 }
             },
             "post": {
-                "description": "Adds a new document to the system",
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Adds a new document with a file. Request must be multipart/form-data.",
                 "consumes": [
-                    "application/json"
+                    "multipart/form-data"
                 ],
                 "produces": [
                     "application/json"
@@ -96,32 +96,37 @@ const docTemplate = `{
                 "summary": "Create a new document",
                 "parameters": [
                     {
-                        "description": "Document Info",
-                        "name": "document",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/dto.CreateDocumentInput"
-                        }
+                        "type": "file",
+                        "description": "The document file to upload",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "JSON string with document metadata (title, category, visible_to)",
+                        "name": "data",
+                        "in": "formData",
+                        "required": true
                     }
                 ],
                 "responses": {
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/handler.CreateResponse"
+                            "$ref": "#/definitions/dto.CreateResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     }
                 }
@@ -162,25 +167,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/handler.SuccessResponse"
+                            "$ref": "#/definitions/dto.SuccessResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     }
                 }
@@ -210,19 +215,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     }
                 }
@@ -261,25 +266,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/handler.SuccessResponse"
+                            "$ref": "#/definitions/dto.SuccessResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/handler.ErrorResponse"
+                            "$ref": "#/definitions/dto.ErrorResponse"
                         }
                     }
                 }
@@ -287,44 +292,72 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "dto.CreateDocumentInput": {
+        "dto.CreateResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer",
+                    "example": 1
+                }
+            }
+        },
+        "dto.DocumentListItemResponse": {
             "type": "object",
             "required": [
-                "category",
-                "file_id",
-                "title"
+                "categoryId",
+                "categoryName"
             ],
             "properties": {
-                "category": {
+                "authorId": {
+                    "type": "integer"
+                },
+                "authorName": {
+                    "type": "string"
+                },
+                "categoryId": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "categoryName": {
                     "type": "string",
                     "example": "Отчеты"
                 },
-                "file_id": {
-                    "type": "string",
-                    "example": "uuid-goes-here"
+                "comments": {
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "likes": {
+                    "type": "integer"
                 },
                 "title": {
-                    "type": "string",
-                    "example": "Квартальный отчет"
+                    "type": "string"
                 },
-                "visible_to": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "Администраторы",
-                        "Менеджеры"
-                    ]
+                "viewedByCurrentUser": {
+                    "type": "boolean"
+                },
+                "visibleTo": {}
+            }
+        },
+        "dto.ErrorResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string",
+                    "example": "Invalid document ID"
                 }
             }
         },
         "dto.PatchDocumentInput": {
             "type": "object",
             "properties": {
-                "category": {
-                    "type": "string",
-                    "example": "Секретные отчеты"
+                "categoryId": {
+                    "type": "integer",
+                    "example": 2
                 },
                 "title": {
                     "type": "string",
@@ -341,16 +374,25 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.SuccessResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string",
+                    "example": "Document updated successfully"
+                }
+            }
+        },
         "dto.UpdateDocumentInput": {
             "type": "object",
             "required": [
-                "category",
+                "categoryId",
                 "title"
             ],
             "properties": {
-                "category": {
-                    "type": "string",
-                    "example": "Архивные отчеты"
+                "categoryId": {
+                    "type": "integer",
+                    "example": 1
                 },
                 "title": {
                     "type": "string",
@@ -366,72 +408,6 @@ const docTemplate = `{
                     ]
                 }
             }
-        },
-        "handler.CreateResponse": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "integer",
-                    "example": 1
-                }
-            }
-        },
-        "handler.ErrorResponse": {
-            "type": "object",
-            "properties": {
-                "error": {
-                    "type": "string",
-                    "example": "Invalid document ID"
-                }
-            }
-        },
-        "handler.SuccessResponse": {
-            "type": "object",
-            "properties": {
-                "message": {
-                    "type": "string",
-                    "example": "Document updated successfully"
-                }
-            }
-        },
-        "models.Document": {
-            "type": "object",
-            "properties": {
-                "author_id": {
-                    "type": "integer",
-                    "example": 101
-                },
-                "category": {
-                    "type": "string",
-                    "example": "Отчеты"
-                },
-                "created_at": {
-                    "type": "string",
-                    "example": "2025-10-16T15:04:05Z"
-                },
-                "file_id": {
-                    "type": "string",
-                    "example": "uuid-goes-here"
-                },
-                "id": {
-                    "type": "integer",
-                    "example": 1
-                },
-                "title": {
-                    "type": "string",
-                    "example": "Квартальный отчет"
-                },
-                "visible_to": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    },
-                    "example": [
-                        "Администраторы",
-                        "Менеджеры"
-                    ]
-                }
-            }
         }
     }
 }`
@@ -439,7 +415,7 @@ const docTemplate = `{
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
 	Version:          "1.0",
-	Host:             "localhost:8080",
+	Host:             "localhost:8082",
 	BasePath:         "/api",
 	Schemes:          []string{},
 	Title:            "Document Service API",

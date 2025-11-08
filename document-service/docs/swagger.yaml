@@ -1,33 +1,51 @@
 basePath: /api
 definitions:
-  dto.CreateDocumentInput:
+  dto.CreateResponse:
     properties:
-      category:
+      id:
+        example: 1
+        type: integer
+    type: object
+  dto.DocumentListItemResponse:
+    properties:
+      authorId:
+        type: integer
+      authorName:
+        type: string
+      categoryId:
+        example: 1
+        type: integer
+      categoryName:
         example: Отчеты
         type: string
-      file_id:
-        example: uuid-goes-here
+      comments:
+        type: integer
+      createdAt:
         type: string
+      id:
+        type: integer
+      likes:
+        type: integer
       title:
-        example: Квартальный отчет
         type: string
-      visible_to:
-        example:
-        - Администраторы
-        - Менеджеры
-        items:
-          type: string
-        type: array
+      viewedByCurrentUser:
+        type: boolean
+      visibleTo: {}
     required:
-    - category
-    - file_id
-    - title
+    - categoryId
+    - categoryName
+    type: object
+  dto.ErrorResponse:
+    properties:
+      error:
+        example: Invalid document ID
+        type: string
     type: object
   dto.PatchDocumentInput:
     properties:
-      category:
-        example: Секретные отчеты
-        type: string
+      categoryId:
+        example: 2
+        type: integer
       title:
         example: Супер новый отчет
         type: string
@@ -38,11 +56,17 @@ definitions:
           type: string
         type: array
     type: object
+  dto.SuccessResponse:
+    properties:
+      message:
+        example: Document updated successfully
+        type: string
+    type: object
   dto.UpdateDocumentInput:
     properties:
-      category:
-        example: Архивные отчеты
-        type: string
+      categoryId:
+        example: 1
+        type: integer
       title:
         example: Новый квартальный отчет
         type: string
@@ -53,56 +77,10 @@ definitions:
           type: string
         type: array
     required:
-    - category
+    - categoryId
     - title
     type: object
-  handler.CreateResponse:
-    properties:
-      id:
-        example: 1
-        type: integer
-    type: object
-  handler.ErrorResponse:
-    properties:
-      error:
-        example: Invalid document ID
-        type: string
-    type: object
-  handler.SuccessResponse:
-    properties:
-      message:
-        example: Document updated successfully
-        type: string
-    type: object
-  models.Document:
-    properties:
-      author_id:
-        example: 101
-        type: integer
-      category:
-        example: Отчеты
-        type: string
-      created_at:
-        example: "2025-10-16T15:04:05Z"
-        type: string
-      file_id:
-        example: uuid-goes-here
-        type: string
-      id:
-        example: 1
-        type: integer
-      title:
-        example: Квартальный отчет
-        type: string
-      visible_to:
-        example:
-        - Администраторы
-        - Менеджеры
-        items:
-          type: string
-        type: array
-    type: object
-host: localhost:8080
+host: localhost:8082
 info:
   contact:
     email: support@swagger.io
@@ -124,13 +102,6 @@ paths:
         in: query
         name: search
         type: string
-      - collectionFormat: multi
-        description: Filter by user roles
-        in: query
-        items:
-          type: string
-        name: visible_to
-        type: array
       - description: Field to sort by (title, created_at, category)
         in: query
         name: sort_by
@@ -146,41 +117,49 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/models.Document'
+              $ref: '#/definitions/dto.DocumentListItemResponse'
             type: array
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: List documents
       tags:
       - documents
     post:
       consumes:
-      - application/json
-      description: Adds a new document to the system
+      - multipart/form-data
+      description: Adds a new document with a file. Request must be multipart/form-data.
       parameters:
-      - description: Document Info
-        in: body
-        name: document
+      - description: The document file to upload
+        in: formData
+        name: file
         required: true
-        schema:
-          $ref: '#/definitions/dto.CreateDocumentInput'
+        type: file
+      - description: JSON string with document metadata (title, category, visible_to)
+        in: formData
+        name: data
+        required: true
+        type: string
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/handler.CreateResponse'
+            $ref: '#/definitions/dto.CreateResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
       summary: Create a new document
       tags:
       - documents
@@ -201,15 +180,15 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       summary: Delete a document
       tags:
       - documents
@@ -235,19 +214,19 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/handler.SuccessResponse'
+            $ref: '#/definitions/dto.SuccessResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       summary: Partially update a document
       tags:
       - documents
@@ -273,19 +252,19 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/handler.SuccessResponse'
+            $ref: '#/definitions/dto.SuccessResponse'
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       summary: Update a document fully
       tags:
       - documents

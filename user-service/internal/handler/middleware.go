@@ -15,6 +15,12 @@ import (
 // AuthMiddleware создает middleware для проверки JWT аутентификации.
 func AuthMiddleware(authService service.AuthServiceProvider) gin.HandlerFunc {
 	return func(c *gin.Context) {
+
+		if c.Request.Method == "OPTIONS" {
+			c.Next()
+			return
+		}
+
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "отсутствует заголовок Authorization"})

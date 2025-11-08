@@ -101,7 +101,7 @@ func getUserClaims(c *gin.Context) (userID int64, userRole string, exists bool) 
 // @Param file formData file true "The document file to upload"
 // @Param data formData string true "JSON string with document metadata (title, category, visible_to)"
 // @Security BearerAuth
-// @Success 201 {object} CreateResponse
+// @Success 201 {object} dto.CreateResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Router /documents [post]
@@ -164,6 +164,19 @@ func (h *Handler) createDocument(c *gin.Context) {
 	c.JSON(http.StatusCreated, dto.CreateResponse{ID: docID})
 }
 
+// @Summary Get a single document by ID
+// @Description Retrieves detailed information for a specific document, including interactions and author data.
+// @Tags documents
+// @Produce json
+// @Param id path int true "Document ID"
+// @Security BearerAuth
+// @Success 200 {object} dto.DocumentResponse
+// @Failure 400 {object} dto.ErrorResponse "Invalid ID format"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 403 {object} dto.ErrorResponse "Forbidden"
+// @Failure 404 {object} dto.ErrorResponse "Document not found"
+// @Failure 500 {object} dto.ErrorResponse "Internal server error"
+// @Router /documents/{id} [get]
 func (h *Handler) getDocumentByID(c *gin.Context) {
 	logger := c.MustGet("logger").(*slog.Logger)
 
@@ -186,8 +199,17 @@ func (h *Handler) getDocumentByID(c *gin.Context) {
 
 	response, err := h.service.GetDocumentDetails(c.Request.Context(), docID, userID)
 	if err != nil {
-		logger.Error("failed to retrieve document details", slog.Any("error", err))
-		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve document"})
+		switch {
+		case errors.Is(err, repository.ErrDocumentNotFound):
+			logger.Warn("document not found", slog.Any("error", err))
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: err.Error()})
+		case errors.Is(err, service.ErrForbidden):
+			logger.Warn("access denied to get document details", slog.Any("error", err))
+			c.JSON(http.StatusForbidden, dto.ErrorResponse{Error: err.Error()})
+		default:
+			logger.Error("failed to retrieve document details", slog.Any("error", err))
+			c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve document details"})
+		}
 		return
 	}
 
@@ -244,7 +266,7 @@ func (h *Handler) listDocuments(c *gin.Context) {
 // @Produce json
 // @Param id path int true "Document ID"
 // @Param document body dto.UpdateDocumentInput true "New Document Data"
-// @Success 200 {object} SuccessResponse
+// @Success 200 {object} dto.SuccessResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
@@ -306,7 +328,7 @@ func (h *Handler) updateDocument(c *gin.Context) {
 // @Produce json
 // @Param id path int true "Document ID"
 // @Param document body dto.PatchDocumentInput true "Fields to Update"
-// @Success 200 {object} SuccessResponse
+// @Success 200 {object} dto.SuccessResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
