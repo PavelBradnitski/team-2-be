@@ -222,10 +222,14 @@ func (h *Handler) getDocumentByID(c *gin.Context) {
 // @Tags documents
 // @Produce json
 // @Param search query string false "Search term in document title"
-// @Param sort_by query string false "Field to sort by (title, created_at, category)"
-// @Param sort_order query string false "Sort order (asc, desc)"
+// @Param category_id query int false "Filter by Category ID"
+// @Param limit  query int false "Number of records per page (default 20)"
+// @Param cursor query int64 false "ID of the document after which to start fetching. Omit for the first page."
+// // @Param sort_by query string false "Field to sort by (title, created_at, category)"
+// // @Param sort_order query string false "Sort order (asc, desc)"
 // @Security BearerAuth
-// @Success 200 {array} dto.DocumentListItemResponse  // << ОБНОВЛЕНО
+// @Success 200 {object} dto.ListDocumentsResponse
+// @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
 // @Router /documents [get]
 func (h *Handler) listDocuments(c *gin.Context) {
@@ -238,25 +242,57 @@ func (h *Handler) listDocuments(c *gin.Context) {
 	}
 	logger = logger.With(slog.Int64("user_id", userID), slog.String("user_role", userRole))
 
+	limitStr := c.DefaultQuery("limit", "20")
+	limit, err := strconv.Atoi(limitStr)
+	if err != nil || limit < 1 || limit > 100 {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid 'limit' parameter. Must be between 1 and 100."})
+		return
+	}
+
+	cursorStr := c.Query("cursor")
+	var cursor int64
+	if cursorStr != "" {
+		cursor, err = strconv.ParseInt(cursorStr, 10, 64)
+		if err != nil || cursor < 0 {
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid 'cursor' parameter."})
+			return
+		}
+	}
+
 	searchTerm := c.Query("search")
-	sortBy := c.Query("sort_by")
-	sortOrder := c.Query("sort_order")
-	params := dto.ListDocumentsParams{SortBy: sortBy, SortOrder: sortOrder}
+	// sortBy := c.Query("sort_by")
+	// sortOrder := c.Query("sort_order")
+	// params := dto.ListDocumentsParams{SortBy: sortBy, SortOrder: sortOrder, Limit: limit, Cursor: cursor}
+	params := dto.ListDocumentsParams{Limit: limit, Cursor: cursor}
 	if searchTerm != "" {
 		params.SearchTerm = &searchTerm
 	}
 
+	categoryIDStr := c.Query("category_id")
+	if categoryIDStr != "" {
+		categoryID, err := strconv.ParseInt(categoryIDStr, 10, 64)
+		if err != nil {
+			logger.Warn("invalid category_id format", slog.String("category_id", categoryIDStr), slog.Any("error", err))
+			c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "Invalid category_id format"})
+			return
+		}
+		params.CategoryID = &categoryID
+	}
 	logger.Debug("listing documents with params", slog.Any("params", params))
 
-	documents, err := h.service.ListDocuments(c.Request.Context(), params, userID, userRole)
+	result, err := h.service.ListDocuments(c.Request.Context(), params, userID, userRole)
 	if err != nil {
 		logger.Error("failed to list documents", slog.Any("error", err))
 		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "Failed to retrieve documents"})
 		return
 	}
 
-	logger.Info("documents listed successfully", slog.Int("count", len(documents)))
-	c.JSON(http.StatusOK, documents)
+	logger.Info("documents listed successfully", slog.Int("count", len(result.Documents)))
+	c.JSON(http.StatusOK, dto.ListDocumentsResponse{
+		Data:       result.Documents,
+		NextCursor: result.NextCursor,
+		HasMore:    result.HasMore,
+	})
 }
 
 // @Summary Update a document fully

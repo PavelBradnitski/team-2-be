@@ -48,25 +48,47 @@ func (r *PostgresRepository) GetWithFilters(ctx context.Context, params GetDocum
 	var args []interface{}
 	argID := 1
 
+	if params.Cursor > 0 {
+		conditions = append(conditions, fmt.Sprintf("id > $%d", argID))
+		args = append(args, params.Cursor)
+		argID++
+	}
+
 	if params.SearchTerm != nil && *params.SearchTerm != "" {
 		conditions = append(conditions, fmt.Sprintf("title ILIKE $%d", argID))
 		args = append(args, "%"+*params.SearchTerm+"%")
 		argID++
 	}
 
+	if params.CategoryID != nil {
+		conditions = append(conditions, fmt.Sprintf("category_id = $%d", argID))
+		args = append(args, *params.CategoryID) // Разыменовываем указатель
+		argID++
+	}
+
 	if len(params.VisibleTo) > 0 {
 		conditions = append(conditions, fmt.Sprintf("(cardinality(visible_to) = 0 OR visible_to && $%d)", argID))
 		args = append(args, params.VisibleTo)
+		argID++
 	}
 
 	if len(conditions) > 0 {
 		baseQuery += " WHERE " + strings.Join(conditions, " AND ")
 	}
 
-	if params.SortBy != "" {
-		baseQuery += fmt.Sprintf(" ORDER BY %s %s", params.SortBy, params.SortOrder)
+	if params.Limit > 0 {
+		baseQuery += " ORDER BY id ASC"
+		// } else if params.SortBy != "" {
+		// baseQuery += fmt.Sprintf(" ORDER BY %s %s", params.SortBy, params.SortOrder)
 	} else {
 		baseQuery += " ORDER BY created_at DESC"
+	}
+
+	if params.Limit > 0 {
+		queryLimit := params.Limit + 1
+		baseQuery += fmt.Sprintf(" LIMIT $%d", argID)
+		args = append(args, queryLimit)
+		argID++
 	}
 
 	r.logger.Debug("executing get with filters query", slog.String("query", baseQuery), slog.Any("args", args))

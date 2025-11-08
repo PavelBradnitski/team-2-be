@@ -82,7 +82,16 @@ type DocumentListItemResponse struct {
 }
 
 type ListDocumentsParams struct {
-	SearchTerm *string
-	SortBy     string
-	SortOrder  string
+	SearchTerm *string `json:"search,omitempty"`
+	CategoryID *int64  `json:"category_id,omitempty"`
+	SortBy     string  `json:"sort_by,omitempty"`
+	SortOrder  string  `json:"sort_order,omitempty"`
+	Limit      int     `json:"limit,omitempty"`
+	Cursor     int64   `json:"cursor,omitempty"`
+}
+
+type ListDocumentsResponse struct {
+	Data       []DocumentListItemResponse `json:"data"`
+	NextCursor int64                      `json:"nextCursor"`
+	HasMore    bool                       `json:"hasMore"`
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"log/slog"
 	"regexp"
 	"strings"
@@ -26,6 +25,12 @@ var ErrRoleInvalid = errors.New("invalid role provided")
 var ErrCategoryNotFound = errors.New("category with the specified ID not found")
 
 var titleRegex = regexp.MustCompile(`^[\p{L}\p{N}\s.,-?!()"]+$`)
+
+type ListDocumentsResult struct {
+	Documents  []dto.DocumentListItemResponse
+	NextCursor int64
+	HasMore    bool
+}
 
 // DocumentService определяет методы бизнес-логики для работы с документами.
 type DocumentService struct {
@@ -131,16 +136,19 @@ func (s *DocumentService) validateRoles(ctx context.Context, rolesToCheck []stri
 }
 
 // ListDocuments
-func (s *DocumentService) ListDocuments(ctx context.Context, params dto.ListDocumentsParams, userID int64, userRole string) ([]dto.DocumentListItemResponse, error) {
+func (s *DocumentService) ListDocuments(ctx context.Context, params dto.ListDocumentsParams, userID int64, userRole string) (*ListDocumentsResult, error) {
 	logger := s.loggerFromCtx(ctx)
 	logger.Info("listing documents")
 
 	// Получаем базовый список документов из репозитория.
 	repoParams := repository.GetDocumentsParams{
 		SearchTerm: params.SearchTerm,
+		CategoryID: params.CategoryID,
 		VisibleTo:  []string{userRole},
-		SortBy:     params.SortBy,
-		SortOrder:  params.SortOrder,
+		// SortBy:     params.SortBy,
+		// SortOrder:  params.SortOrder,
+		Limit:  params.Limit,
+		Cursor: params.Cursor,
 	}
 	logger.Debug("fetching documents from repository", slog.Any("params", repoParams))
 	docs, err := s.repo.GetWithFilters(ctx, repoParams)
@@ -148,11 +156,25 @@ func (s *DocumentService) ListDocuments(ctx context.Context, params dto.ListDocu
 		logger.Error("failed to get documents from repository", slog.Any("error", err))
 		return nil, fmt.Errorf("failed to get documents from repository: %w", err)
 	}
-	log.Printf("Got docs: %v\n", docs)
-	// Если документов нет, сразу возвращаем пустой слайс.
+	hasMore := false
+	if params.Limit > 0 && len(docs) > params.Limit {
+		hasMore = true
+		// Обрезаем лишний элемент, он нам был нужен только для проверки.
+		docs = docs[:params.Limit]
+	}
 	if len(docs) == 0 {
 		logger.Debug("no documents found for given criteria")
-		return []dto.DocumentListItemResponse{}, nil
+		return &ListDocumentsResult{
+			Documents:  []dto.DocumentListItemResponse{},
+			NextCursor: 0,
+			HasMore:    false,
+		}, nil
+	}
+
+	var nextCursor int64 = 0
+	if hasMore {
+		// Курсором для следующей страницы будет ID последнего элемента в текущем списке.
+		nextCursor = docs[len(docs)-1].ID
 	}
 
 	categoryIDSet := make(map[int64]bool)
@@ -206,10 +228,14 @@ func (s *DocumentService) ListDocuments(ctx context.Context, params dto.ListDocu
 		return nil, err
 	}
 	logger.Debug("successfully fetched additional data")
-	response := s.mapDocsToResponseList(docs, interactions, authors, categories)
-	logger.Info("successfully listed documents", slog.Int("count", len(response)))
+	responseItems := s.mapDocsToResponseList(docs, interactions, authors, categories)
+	logger.Info("successfully listed documents", slog.Int("count", len(responseItems)))
 
-	return response, nil
+	return &ListDocumentsResult{
+		Documents:  responseItems,
+		NextCursor: nextCursor,
+		HasMore:    hasMore,
+	}, nil
 }
 
 func (s *DocumentService) GetDocumentDetails(ctx context.Context, docID int64, userID int64) (*dto.DocumentResponse, error) {
@@ -412,11 +438,11 @@ func (s *DocumentService) mapDocumentToResponse(doc *models.Document, interactio
 			AuthorID:   comment.Author.ID,
 			AuthorName: commentAuthorName,
 			Text:       comment.Text,
-			CreatedAt:  comment.CreatedAt.Format(time.RFC3339),  
+			CreatedAt:  comment.CreatedAt.Format(time.RFC3339),
 		}
 	}
 	authorName := strings.TrimSpace(fmt.Sprintf("%s %s", authors[doc.AuthorID].FirstName, authors[doc.AuthorID].LastName))
-	if authorName == "" { 
+	if authorName == "" {
 		authorName = "Unknown User"
 	}
 	return &dto.DocumentResponse{
