@@ -19,13 +19,13 @@ import (
 
 // Handler инкапсулирует логику обработки HTTP-запросов.
 type Handler struct {
-	service   *service.DocumentService
+	service   service.DocumentServicer
 	jwtSecret string
 	logger    *slog.Logger
 }
 
 // NewHandler
-func NewHandler(s *service.DocumentService, jwtSecret string, logger *slog.Logger) *Handler {
+func NewHandler(s service.DocumentServicer, jwtSecret string, logger *slog.Logger) *Handler {
 	return &Handler{
 		service:   s,
 		jwtSecret: jwtSecret,
