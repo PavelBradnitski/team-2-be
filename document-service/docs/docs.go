@@ -375,6 +375,9 @@ const docTemplate = `{
         "dto.DocumentComment": {
             "type": "object",
             "properties": {
+                "authorAvatarUrl": {
+                    "type": "string"
+                },
                 "authorId": {
                     "type": "integer"
                 },
@@ -399,6 +402,9 @@ const docTemplate = `{
                 "categoryName"
             ],
             "properties": {
+                "authorAvatarUrl": {
+                    "type": "string"
+                },
                 "authorId": {
                     "type": "integer"
                 },
@@ -437,6 +443,9 @@ const docTemplate = `{
         "dto.DocumentResponse": {
             "type": "object",
             "properties": {
+                "authorAvatarUrl": {
+                    "type": "string"
+                },
                 "authorId": {
                     "type": "integer"
                 },

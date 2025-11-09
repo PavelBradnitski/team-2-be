@@ -8,6 +8,8 @@ definitions:
     type: object
   dto.DocumentComment:
     properties:
+      authorAvatarUrl:
+        type: string
       authorId:
         type: integer
       authorName:
@@ -21,6 +23,8 @@ definitions:
     type: object
   dto.DocumentListItemResponse:
     properties:
+      authorAvatarUrl:
+        type: string
       authorId:
         type: integer
       authorName:
@@ -50,6 +54,8 @@ definitions:
     type: object
   dto.DocumentResponse:
     properties:
+      authorAvatarUrl:
+        type: string
       authorId:
         type: integer
       authorName:
