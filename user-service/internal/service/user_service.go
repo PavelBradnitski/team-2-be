@@ -42,6 +42,7 @@ type UserServiceProvider interface {
 	ListUsers(ctx context.Context, filter repository.UserFilter) (*ListUsersResult, error)
 	GetUserByID(ctx context.Context, userID int64) (*models.User, error)
 	UpdateUserRole(ctx context.Context, userID int64, newRole string) (*models.User, error)
+	GetProfileIDsForUsers(ctx context.Context, userIDs []int64) (map[int64]int64, error)
 }
 
 // Убедимся, что наша конкретная реализация *UserService удовлетворяет этому интерфейсу.
@@ -359,6 +360,19 @@ func (s *UserService) GetUserByID(ctx context.Context, userID int64) (*models.Us
 	}
 
 	return user, nil
+}
+
+// GetProfileIDsForUsers является thin-wrapper'ом вокруг метода репозитория
+// для получения мапы [userID -> profileID].
+func (s *UserService) GetProfileIDsForUsers(ctx context.Context, userIDs []int64) (map[int64]int64, error) {
+	s.log.Debug("Запрос на получение profile_id для списка пользователей", slog.Any("user_ids", userIDs))
+
+	profileIDsMap, err := s.repo.FindProfileIDsByUserIDs(ctx, userIDs)
+	if err != nil {
+		return nil, errors.New("внутренняя ошибка сервера")
+	}
+
+	return profileIDsMap, nil
 }
 
 // UpdateUserRole обновляет роль для указанного пользователя.

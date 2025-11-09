@@ -44,6 +44,7 @@ func SetupRouter(cfg *config.Config, userHandler *UserHandler, authHandler *Auth
 			usersAPI.GET("/:id", RequireSelfOrAdminMiddleware(), userHandler.GetUserByID)
 			usersAPI.POST("", RoleAuthMiddleware(roles.Admin), userHandler.CreateUser)
 			usersAPI.PUT("/:id/role", RoleAuthMiddleware(roles.Admin), userHandler.UpdateUserRole)
+			usersAPI.POST("/batch-get-profiles", userHandler.BatchGetProfileIDs)
 		}
 	}
 	return router

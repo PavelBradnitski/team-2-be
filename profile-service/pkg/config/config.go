@@ -27,11 +27,12 @@ type MinioConfig struct {
 }
 
 type Config struct {
-	AppPort   string
-	Env       string
-	JWTSecret string
-	Postgres  PostgresConfig
-	Minio     MinioConfig
+	AppPort        string
+	Env            string
+	JWTSecret      string
+	UserServiceURL string
+	Postgres       PostgresConfig
+	Minio          MinioConfig
 }
 
 func LoadConfig() (*Config, error) {
@@ -42,9 +43,10 @@ func LoadConfig() (*Config, error) {
 	useSSL, _ := strconv.ParseBool(getEnv("MINIO_USE_SSL", "false"))
 
 	cfg := &Config{
-		AppPort:   getEnv("PROFILE_SERVICE_PORT", "8084"),
-		Env:       getEnv("ENV_MODE", "dev"),
-		JWTSecret: os.Getenv("JWT_SECRET_KEY"),
+		AppPort:        getEnv("PROFILE_SERVICE_PORT", "8084"),
+		Env:            getEnv("ENV_MODE", "dev"),
+		JWTSecret:      os.Getenv("JWT_SECRET_KEY"),
+		UserServiceURL: os.Getenv("USER_SERVICE_URL"),
 		Postgres: PostgresConfig{
 			Host:     os.Getenv("DB_HOST"),
 			Port:     getEnv("DB_PORT", "5432"),

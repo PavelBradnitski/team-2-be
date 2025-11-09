@@ -5,104 +5,83 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
-	"go.uber.org/fx"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/contextkeys"
 )
 
-// ProfileInfo - структура для одного профиля в ответе от сервиса.
+// ProfileInfo соответствует данным одного профиля в ответе.
 type ProfileInfo struct {
-	ID        int64   `json:"id"`
-	FirstName string  `json:"first_name"`
-	LastName  string  `json:"last_name"`
-	AvatarURL *string `json:"avatar_url,omitempty"`
+	FirstName string  `json:"firstName"`
+	LastName  string  `json:"lastName"`
+	AvatarURL *string `json:"avatar_url"`
 }
 
-// GetProfilesRequest - тело запроса для получения нескольких профилей.
-type GetProfilesRequest struct {
-	IDs []int64 `json:"ids"`
+// BatchProfileResponse соответствует всей структуре ответа от batch-get.
+type BatchProfileResponse struct {
+	Profiles map[int64]ProfileInfo `json:"profiles"`
 }
 
-type ProfileServiceParams struct {
-	fx.In // Обязательно для Fx
-
-	Logger  *slog.Logger
-	BaseURL string `name:"baseURL"`
+type ProfileClient interface {
+	GetProfilesInfo(ctx context.Context, userIDs []int64) (map[int64]ProfileInfo, error)
 }
 
-// ProfileServiceClient - клиент для взаимодействия с profile-service.
-type ProfileServiceClient struct {
-	baseURL    string `name:"baseURL"`
-	httpClient *http.Client
-	log        *slog.Logger
+type httpProfileClient struct {
+	client  *http.Client
+	baseURL string
 }
 
-// NewProfileServiceClient создает новый экземпляр клиента.
-func NewProfileServiceClient(params ProfileServiceParams) *ProfileServiceClient {
-	return &ProfileServiceClient{
-		baseURL: params.BaseURL,
-		log:     params.Logger,
-		httpClient: &http.Client{
-			Timeout: 10 * time.Second,
-		},
+func NewHTTPProfileClient(baseURL string) ProfileClient {
+	return &httpProfileClient{
+		client:  &http.Client{Timeout: 5 * time.Second},
+		baseURL: baseURL,
 	}
 }
 
-func (c *ProfileServiceClient) GetProfilesByIDs(ctx context.Context, profileIDs []int64, authToken string) (map[int64]ProfileInfo, error) {
-	log := c.log.With(slog.String("service", "profile-service"), slog.String("method", "GetProfilesByIDs"))
-
-	// Если список ID пуст, нет смысла делать запрос.
-	if len(profileIDs) == 0 {
+func (c *httpProfileClient) GetProfilesInfo(ctx context.Context, userIDs []int64) (map[int64]ProfileInfo, error) {
+	if len(userIDs) == 0 {
 		return make(map[int64]ProfileInfo), nil
 	}
 
-	log.Info("Отправка запроса на получение профилей", slog.Int("count", len(profileIDs)))
-
-	reqBody := GetProfilesRequest{IDs: profileIDs}
-	jsonData, err := json.Marshal(reqBody)
-	if err != nil {
-		log.Error("Ошибка маршалинга запроса", slog.Any("error", err))
-		return nil, fmt.Errorf("ошибка маршалинга запроса к profile-service: %w", err)
+	strIDs := make([]string, len(userIDs))
+	for i, id := range userIDs {
+		strIDs[i] = strconv.FormatInt(id, 10)
 	}
 
-	url := c.baseURL + "/api/v1/profiles"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewBuffer(jsonData))
+	reqBody, err := json.Marshal(map[string][]string{
+		"userIds": strIDs,
+	})
 	if err != nil {
-		log.Error("Ошибка создания HTTP-запроса", slog.Any("error", err))
-		return nil, fmt.Errorf("ошибка создания запроса к profile-service: %w", err)
+		return nil, fmt.Errorf("failed to marshal profile request body: %w", err)
+	}
+
+	fullURL := c.baseURL + "/api/v1/profiles/batch-get"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fullURL, bytes.NewBuffer(reqBody))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create profiles request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", authToken)
 
-	resp, err := c.httpClient.Do(req)
+	if authToken, ok := ctx.Value(contextkeys.AuthTokenKey).(string); ok && authToken != "" {
+		req.Header.Set("Authorization", authToken)
+	}
+
+	resp, err := c.client.Do(req)
 	if err != nil {
-		log.Error("Ошибка выполнения HTTP-запроса", slog.Any("error", err))
-		return nil, fmt.Errorf("ошибка при вызове profile-service: %w", err)
+		return nil, fmt.Errorf("failed to execute profiles request: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		bodyBytes, _ := io.ReadAll(resp.Body)
-		log.Warn("profile-service ответил с ошибкой при получении профилей",
-			slog.Int("status_code", resp.StatusCode),
-			slog.String("response_body", string(bodyBytes)),
-		)
-		return nil, fmt.Errorf("profile-service ответил с ошибкой: статус %d", resp.StatusCode)
+		return nil, fmt.Errorf("profile service returned non-200 status: %d", resp.StatusCode)
 	}
 
-	var profilesSlice []ProfileInfo
-	if err := json.NewDecoder(resp.Body).Decode(&profilesSlice); err != nil {
-		log.Error("Ошибка декодирования ответа", slog.Any("error", err))
-		return nil, fmt.Errorf("ошибка декодирования ответа от profile-service: %w", err)
+	var batchResponse BatchProfileResponse
+	if err := json.NewDecoder(resp.Body).Decode(&batchResponse); err != nil {
+		return nil, fmt.Errorf("failed to decode profiles response: %w", err)
 	}
 
-	profilesMap := make(map[int64]ProfileInfo, len(profilesSlice))
-	for _, p := range profilesSlice {
-		profilesMap[p.ID] = p
-	}
-
-	return profilesMap, nil
+	return batchResponse.Profiles, nil
 }

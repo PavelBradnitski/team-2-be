@@ -21,10 +21,15 @@ import (
 )
 
 type ProfileService struct {
-	repo     repository.ProfileRepository
-	minio    ObjectStorage
-	minioCfg config.MinioConfig
-	logger   *slog.Logger
+	repo              repository.ProfileRepository
+	minio             ObjectStorage
+	userServiceClient UserServiceClient
+	minioCfg          config.MinioConfig
+	logger            *slog.Logger
+}
+
+type UserServiceClient interface {
+	GetProfileIDsForUserIDs(ctx context.Context, userIDs []int64) (map[int64]int64, error)
 }
 
 // Service - это интерфейс, определяющий контракт для ProfileService.
@@ -52,13 +57,15 @@ func NewProfileService(
 	repo repository.ProfileRepository,
 	minioClient ObjectStorage,
 	cfg *config.Config,
+	userServiceClient UserServiceClient,
 	logger *slog.Logger,
 ) *ProfileService {
 	return &ProfileService{
-		repo:     repo,
-		minio:    minioClient,
-		minioCfg: cfg.Minio,
-		logger:   logger,
+		repo:              repo,
+		minio:             minioClient,
+		userServiceClient: userServiceClient,
+		minioCfg:          cfg.Minio,
+		logger:            logger,
 	}
 }
 
@@ -128,9 +135,22 @@ func (s *ProfileService) GetProfile(ctx context.Context, userID int64) (*dto.Pro
 	return response, nil
 }
 
-func (s *ProfileService) GetProfiles(ctx context.Context, ids []int64) (map[string]dto.ProfileResponse, error) {
+func (s *ProfileService) GetProfiles(ctx context.Context, userIDs []int64) (map[string]dto.ProfileResponse, error) {
 	const op = "service.GetProfiles"
-	profiles, err := s.repo.GetByIDs(ctx, ids)
+	userToProfileMap, err := s.userServiceClient.GetProfileIDsForUserIDs(ctx, userIDs)
+	if err != nil {
+		return nil, fmt.Errorf("%s: failed to get profile ids from user-service: %w", op, err)
+	}
+
+	profileIDs := make([]int64, 0, len(userToProfileMap))
+	for _, profileID := range userToProfileMap {
+		profileIDs = append(profileIDs, profileID)
+	}
+
+	if len(profileIDs) == 0 {
+		return make(map[string]dto.ProfileResponse), nil
+	}
+	profiles, err := s.repo.GetByIDs(ctx, userIDs)
 	if err != nil {
 		return nil, fmt.Errorf("get profiles by ids: %w", err)
 	}

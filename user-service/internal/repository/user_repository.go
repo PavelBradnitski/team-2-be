@@ -27,4 +27,5 @@ type UserRepository interface {
 	List(ctx context.Context, filter UserFilter) ([]models.User, error)
 	Update(ctx context.Context, user *models.User) error
 	FindByID(ctx context.Context, id int64) (*models.User, error)
+	FindProfileIDsByUserIDs(ctx context.Context, userIDs []int64) (map[int64]int64, error)
 }
