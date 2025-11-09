@@ -24,13 +24,16 @@ import (
 
 // mockProfileService - это наша поддельная реализация сервиса для тестов.
 type mockProfileService struct {
-	CreateProfileFunc func(ctx context.Context, req dto.CreateProfileRequest) (int64, error)
-	GetProfileFunc    func(ctx context.Context, userID int64) (*dto.ProfileResponse, error)
-	UpdateProfileFunc func(ctx context.Context, userID int64, req dto.UpdateProfileRequest) (*dto.ProfileResponse, error)
-	UploadPhotoFunc   func(ctx context.Context, userID int64, file multipart.File, header *multipart.FileHeader) (string, error)
-	DeletePhotoFunc   func(ctx context.Context, userID int64) error
-	GetProfilesFunc   func(ctx context.Context, ids []int64) (map[string]dto.ProfileResponse, error)
-	SearchByNamesFunc func(ctx context.Context, query string) ([]int64, error)
+	CreateProfileFunc         func(ctx context.Context, req dto.CreateProfileRequest) (int64, error)
+	GetProfileFunc            func(ctx context.Context, userID int64) (*dto.ProfileResponse, error)
+	UpdateProfileFunc         func(ctx context.Context, userID int64, req dto.UpdateProfileRequest) (*dto.ProfileResponse, error)
+	UploadPhotoFunc           func(ctx context.Context, userID int64, file multipart.File, header *multipart.FileHeader) (string, error)
+	DeletePhotoFunc           func(ctx context.Context, userID int64) error
+	GetProfilesFunc           func(ctx context.Context, ids []int64) (map[string]dto.ProfileResponse, error)
+	SearchByNamesFunc         func(ctx context.Context, query string) ([]int64, error)
+	SearchProfilesFunc        func(ctx context.Context, query string) ([]int64, error)
+	DeleteProfileByIDFunc     func(ctx context.Context, profileID int64) error
+	DeleteProfileByUserIDFunc func(ctx context.Context, userID int64) error
 }
 
 // Реализуем методы интерфейса, который неявно определен использованием в Handler
@@ -54,6 +57,14 @@ func (m *mockProfileService) GetProfiles(ctx context.Context, ids []int64) (map[
 }
 func (m *mockProfileService) SearchProfiles(ctx context.Context, query string) ([]int64, error) {
 	return m.SearchByNamesFunc(ctx, query)
+}
+
+func (m *mockProfileService) DeleteProfileByID(ctx context.Context, profileID int64) error {
+	return m.DeleteProfileByIDFunc(ctx, profileID)
+}
+
+func (m *mockProfileService) DeleteProfileByUserID(ctx context.Context, userID int64) error {
+	return m.DeleteProfileByUserIDFunc(ctx, userID)
 }
 
 // authMiddlewareMock - это поддельная middleware, которая имитирует успешную аутентификацию,

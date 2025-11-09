@@ -22,6 +22,7 @@ type ProfileRepository interface {
 	UpdateNames(ctx context.Context, id int64, firstName, lastName string) error
 	UpdateAvatar(ctx context.Context, id int64, avatarURL *string) error
 	SearchByNames(ctx context.Context, query string) ([]int64, error)
+	DeleteByID(ctx context.Context, profileID int64) error
 }
 
 type PostgresProfileRepository struct {
@@ -199,5 +200,23 @@ func (r *PostgresProfileRepository) UpdateAvatar(ctx context.Context, id int64, 
 	if result.RowsAffected() == 0 {
 		return ErrProfileNotFound
 	}
+	return nil
+}
+
+// DeleteByID удаляет профиль из базы данных по его первичному ключу.
+func (r *PostgresProfileRepository) DeleteByID(ctx context.Context, profileID int64) error {
+	const op = "repository.DeleteByID"
+
+	query := "DELETE FROM profiles WHERE id = $1"
+
+	ct, err := r.pool.Exec(ctx, query, profileID)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+
+	if ct.RowsAffected() == 0 {
+		return ErrProfileNotFound
+	}
+
 	return nil
 }

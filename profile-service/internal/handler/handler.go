@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -50,6 +51,11 @@ func (h *Handler) RegisterRoutes(router *gin.Engine) {
 		}
 		api.GET("/profiles/search", h.authMiddleware(), h.searchProfiles)
 		api.POST("/profiles/batch-get", h.authMiddleware(), h.batchGetProfiles)
+		internalAPI := router.Group("/api/v1/internal")
+		internalAPI.Use(h.authMiddleware())
+		{
+			internalAPI.DELETE("/profiles/:profileId", h.deleteProfileByID)
+		}
 	}
 }
 
@@ -279,4 +285,40 @@ func (h *Handler) batchGetProfiles(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, dto.BatchGetProfilesResponse{Profiles: profiles})
+}
+
+// deleteProfileByID godoc
+// @Summary      Delete profile by its ID
+// @Description  Deletes a profile by its primary key. Intended for internal service-to-service communication, e.g., for transaction compensation.
+// @Tags         Internal
+// @Produce      json
+// @Param        profileId   path      int  true  "Profile ID"
+// @Success      204         "No Content"
+// @Failure      404         {object}  dto.ErrorResponse
+// @Failure      500         {object}  dto.ErrorResponse
+// @Security     BearerAuth
+// @Router       /internal/profiles/{profileId} [delete]
+func (h *Handler) deleteProfileByID(c *gin.Context) {
+	profileIDStr := c.Param("profileId")
+	profileID, err := strconv.ParseInt(profileIDStr, 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.ErrorResponse{Error: "invalid profile ID format"})
+		return
+	}
+
+	// Вызываем новый метод сервиса
+	err = h.service.DeleteProfileByID(c.Request.Context(), profileID)
+	if err != nil {
+		if errors.Is(err, repository.ErrProfileNotFound) {
+			// В случае компенсации, 404 - это не совсем ошибка. Можно вернуть 204.
+			// Но для простоты оставим 404, клиент должен быть готов это обработать.
+			c.JSON(http.StatusNotFound, dto.ErrorResponse{Error: "profile not found"})
+			return
+		}
+		h.logger.Error("failed to delete profile by ID", slog.Any("error", err))
+		c.JSON(http.StatusInternalServerError, dto.ErrorResponse{Error: "failed to delete profile"})
+		return
+	}
+
+	c.Status(http.StatusNoContent)
 }

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -42,6 +43,7 @@ type Service interface {
 	DeletePhoto(ctx context.Context, userID int64) error
 	GetProfiles(ctx context.Context, ids []int64) (map[string]dto.ProfileResponse, error)
 	SearchProfiles(ctx context.Context, query string) ([]int64, error)
+	DeleteProfileByID(ctx context.Context, profileID int64) error
 }
 
 type ObjectStorage interface {
@@ -298,4 +300,27 @@ func slugify(value string) string {
 		return "file"
 	}
 	return value
+}
+
+// DeleteProfileByID удаляет профиль и связанный с ним аватар.
+func (s *ProfileService) DeleteProfileByID(ctx context.Context, profileID int64) error {
+	const op = "service.DeleteProfileByID"
+
+	profile, err := s.repo.GetByID(ctx, profileID)
+	if err != nil {
+		if errors.Is(err, repository.ErrProfileNotFound) {
+			return err
+		}
+		return fmt.Errorf("%s: get profile: %w", op, err)
+	}
+
+	if profile.AvatarURL != nil && *profile.AvatarURL != "" {
+		objectName := *profile.AvatarURL
+		err := s.minio.RemoveObject(ctx, s.minioCfg.Bucket, objectName, minio.RemoveObjectOptions{})
+		if err != nil {
+			s.logger.Warn("failed to remove avatar from minio during profile deletion", "op", op, "objectName", objectName, "error", err)
+		}
+	}
+
+	return s.repo.DeleteByID(ctx, profileID)
 }

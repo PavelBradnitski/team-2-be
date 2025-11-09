@@ -16,16 +16,21 @@ import (
 	minio "github.com/minio/minio-go/v7"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/dto"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/models"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/config"
 )
 
 type fakeRepo struct {
 	profile         *models.Profile
+	profiles        []*models.Profile
+	searchIDs       []int64
 	getErr          error
 	updateErr       error
 	createID        int64
 	createErr       error
 	updateAvatarErr error
+	deleteErr       error
+	searchErr       error
 }
 
 type fakeFile struct {
@@ -41,15 +46,45 @@ func (f *fakeRepo) Create(ctx context.Context, profile *models.Profile) (int64, 
 }
 
 func (f *fakeRepo) GetByID(ctx context.Context, id int64) (*models.Profile, error) {
-	return f.profile, f.getErr
+	if f.profile != nil && f.profile.ID == id {
+		return f.profile, f.getErr
+	}
+	if f.getErr != nil {
+		return nil, f.getErr
+	}
+	// Имитируем "не найдено", если ID не совпадает
+	return nil, repository.ErrProfileNotFound
 }
 
 func (f *fakeRepo) GetByUserID(ctx context.Context, id int64) (*models.Profile, error) {
-	return f.profile, f.getErr
+	if f.profile != nil && f.profile.ID == id {
+		return f.profile, f.getErr
+	}
+	if f.getErr != nil {
+		return nil, f.getErr
+	}
+	return nil, repository.ErrProfileNotFound
 }
 
 func (f *fakeRepo) GetByIDs(ctx context.Context, ids []int64) ([]*models.Profile, error) {
-	return []*models.Profile{f.profile}, nil
+	if f.profiles == nil {
+		return []*models.Profile{}, nil
+	}
+	return f.profiles, nil
+}
+
+func (f *fakeRepo) SearchByNames(ctx context.Context, query string) ([]int64, error) {
+	if f.searchErr != nil {
+		return nil, f.searchErr
+	}
+	return f.searchIDs, nil
+}
+
+func (f *fakeRepo) DeleteByID(ctx context.Context, profileID int64) error {
+	if f.profile != nil && f.profile.ID == profileID {
+		f.profile = nil
+	}
+	return f.deleteErr
 }
 
 func (f *fakeRepo) UpdateNames(ctx context.Context, id int64, firstName, lastName string) error {
@@ -67,10 +102,6 @@ func (f *fakeRepo) UpdateAvatar(ctx context.Context, id int64, avatarURL *string
 	}
 	f.profile.AvatarURL = avatarURL
 	return nil
-}
-
-func (f *fakeRepo) SearchByNames(ctx context.Context, query string) ([]int64, error) {
-	return []int64{1, 2, 3}, nil
 }
 
 type fakeStorage struct {
