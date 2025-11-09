@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"
@@ -12,26 +13,35 @@ import (
 
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/config"
 )
 
 // --- СТРУКТУРА ТЕСТОВОГО СЬЮТА ---
 
 type AuthServiceTestSuite struct {
 	suite.Suite
-	service    *AuthService
-	mockRepo   *MockUserRepository
-	testLogger *slog.Logger
+	service              *AuthService
+	mockRepo             *MockUserRepository
+	mockRefreshTokenRepo *MockRefreshTokenRepository
+	testLogger           *slog.Logger
 }
 
 func (s *AuthServiceTestSuite) SetupTest() {
 	s.mockRepo = new(MockUserRepository)
+	s.mockRefreshTokenRepo = new(MockRefreshTokenRepository)
 	s.testLogger = slog.New(slog.NewTextHandler(io.Discard, nil))
-
+	testAppConfig := config.AppConfig{
+		AccessTokenTTL:      15 * time.Minute,
+		RefreshTokenTTL:     30 * 24 * time.Hour,
+		SetPasswordTokenTTL: 24 * time.Hour,
+	}
 	// Создаем сервис с моком репозитория и тестовым JWT-секретом
 	s.service = NewAuthService(AuthServiceParams{
-		Log:       s.testLogger,
-		Repo:      s.mockRepo,
-		JWTSecret: "test-secret",
+		Log:              s.testLogger,
+		Repo:             s.mockRepo,
+		RefreshTokenRepo: s.mockRefreshTokenRepo,
+		JWTSecret:        "test-secret",
+		Config:           testAppConfig,
 	})
 }
 
@@ -42,27 +52,20 @@ func TestAuthServiceTestSuite(t *testing.T) {
 // --- ТЕСТЫ ДЛЯ МЕТОДА SetPassword ---
 
 func (s *AuthServiceTestSuite) TestSetPassword_Success() {
-	// Arrange
 	userID := int64(1)
 	password := "ValidPassword123"
 	token, err := s.service.GenerateSetPasswordToken(userID)
 	s.Require().NoError(err)
 
-	userFromDB := &models.User{
-		ID:     userID,
-		Status: models.StatusPendingConfirmation,
-	}
+	userFromDB := &models.User{ID: userID, Status: models.StatusPendingConfirmation}
 
 	s.mockRepo.On("FindByID", mock.Anything, userID).Return(userFromDB, nil)
 	s.mockRepo.On("Update", mock.Anything, mock.AnythingOfType("*models.User")).Return(nil)
 
-	// Act
 	err = s.service.SetPassword(context.Background(), token, password)
 
-	// Assert
 	s.NoError(err)
 	s.mockRepo.AssertExpectations(s.T())
-	// Проверяем, что Update был вызван с пользователем, у которого теперь есть хэш и статус Confirmed
 	s.mockRepo.AssertCalled(s.T(), "Update", mock.Anything, mock.MatchedBy(func(u *models.User) bool {
 		return u.ID == userID &&
 			u.Status == models.StatusConfirmed &&
@@ -131,12 +134,15 @@ func (s *AuthServiceTestSuite) TestLogin_Success() {
 	}
 
 	s.mockRepo.On("FindByEmail", mock.Anything, email).Return(userFromDB, nil)
-
-	token, err := s.service.Login(context.Background(), email, password)
+	s.mockRefreshTokenRepo.On("Create", mock.Anything, mock.AnythingOfType("*models.RefreshToken")).Return(nil)
+	accessToken, refreshToken, err := s.service.Login(context.Background(), email, password)
 
 	s.NoError(err)
-	s.NotEmpty(token)
+	s.NotEmpty(accessToken)
+	s.NotEmpty(refreshToken)
 	s.mockRepo.AssertExpectations(s.T())
+
+	s.mockRefreshTokenRepo.AssertExpectations(s.T())
 }
 
 func (s *AuthServiceTestSuite) TestLogin_InvalidCredentials_UserNotFound() {
@@ -145,7 +151,7 @@ func (s *AuthServiceTestSuite) TestLogin_InvalidCredentials_UserNotFound() {
 
 	s.mockRepo.On("FindByEmail", mock.Anything, email).Return(nil, repository.ErrNotFound)
 
-	token, err := s.service.Login(context.Background(), email, password)
+	token, _, err := s.service.Login(context.Background(), email, password)
 
 	s.Empty(token)
 	s.Error(err)
@@ -169,7 +175,7 @@ func (s *AuthServiceTestSuite) TestLogin_InvalidCredentials_WrongPassword() {
 
 	s.mockRepo.On("FindByEmail", mock.Anything, email).Return(userFromDB, nil)
 
-	token, err := s.service.Login(context.Background(), email, wrongPassword)
+	token, _, err := s.service.Login(context.Background(), email, wrongPassword)
 
 	s.Empty(token)
 	s.Error(err)
@@ -192,10 +198,64 @@ func (s *AuthServiceTestSuite) TestLogin_AccountNotConfirmed() {
 
 	s.mockRepo.On("FindByEmail", mock.Anything, email).Return(userFromDB, nil)
 
-	token, err := s.service.Login(context.Background(), email, password)
+	token, _, err := s.service.Login(context.Background(), email, password)
 
 	s.Empty(token)
 	s.Error(err)
 	s.ErrorIs(err, ErrAccountNotConfirmed)
 	s.mockRepo.AssertExpectations(s.T())
+}
+
+func (s *AuthServiceTestSuite) TestRefreshAccessToken_Success() {
+	userID := int64(1)
+	refreshTokenString, err := s.service.generateRefreshToken()
+	s.Require().NoError(err)
+
+	storedToken := &models.RefreshToken{
+		ID:        100,
+		UserID:    userID,
+		TokenHash: hashToken(refreshTokenString),
+		ExpiresAt: time.Now().Add(1 * time.Hour),
+	}
+	userFromDB := &models.User{ID: userID, Role: "admin"}
+
+	s.mockRefreshTokenRepo.On("FindByToken", mock.Anything, refreshTokenString).Return(storedToken, nil)
+	s.mockRefreshTokenRepo.On("Delete", mock.Anything, storedToken.ID).Return(nil)
+	s.mockRepo.On("FindByID", mock.Anything, userID).Return(userFromDB, nil)
+	s.mockRefreshTokenRepo.On("Create", mock.Anything, mock.AnythingOfType("*models.RefreshToken")).Return(nil)
+
+	newAccessToken, newRefreshToken, err := s.service.RefreshAccessToken(context.Background(), refreshTokenString)
+
+	s.NoError(err)
+	s.NotEmpty(newAccessToken)
+	s.NotEmpty(newRefreshToken)
+	s.NotEqual(refreshTokenString, newRefreshToken) // Проверяем, что токен действительно новый (ротация)
+	s.mockRepo.AssertExpectations(s.T())
+	s.mockRefreshTokenRepo.AssertExpectations(s.T())
+}
+
+func (s *AuthServiceTestSuite) TestRefreshAccessToken_TokenExpired() {
+	refreshTokenString, _ := s.service.generateRefreshToken()
+	storedToken := &models.RefreshToken{
+		ExpiresAt: time.Now().Add(-1 * time.Minute), // Просроченный токен
+	}
+	s.mockRefreshTokenRepo.On("FindByToken", mock.Anything, refreshTokenString).Return(storedToken, nil)
+
+	_, _, err := s.service.RefreshAccessToken(context.Background(), refreshTokenString)
+
+	s.Error(err)
+	s.ErrorIs(err, ErrInvalidToken)
+	s.mockRefreshTokenRepo.AssertExpectations(s.T())
+}
+
+func (s *AuthServiceTestSuite) TestLogout_Success() {
+	refreshTokenString, _ := s.service.generateRefreshToken()
+	storedToken := &models.RefreshToken{ID: 100}
+	s.mockRefreshTokenRepo.On("FindByToken", mock.Anything, refreshTokenString).Return(storedToken, nil)
+	s.mockRefreshTokenRepo.On("Delete", mock.Anything, storedToken.ID).Return(nil)
+
+	err := s.service.Logout(context.Background(), refreshTokenString)
+
+	s.NoError(err)
+	s.mockRefreshTokenRepo.AssertExpectations(s.T())
 }

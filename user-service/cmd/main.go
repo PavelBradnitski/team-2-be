@@ -67,6 +67,9 @@ func main() {
 				fx.ResultTags(`name:"baseURL"`),
 			),
 		),
+		fx.Provide(func(cfg *config.Config) config.AppConfig {
+			return cfg.App
+		}),
 		// Подключение к БД
 		fx.Provide(postgres.NewPostgresDB),
 
@@ -74,6 +77,12 @@ func main() {
 		fx.Provide(func(log *slog.Logger, db *pgxpool.Pool) repository.UserRepository {
 			return repository.NewPostgresUserRepository(log, db)
 		}),
+		fx.Provide(
+			fx.Annotate(
+				repository.NewRefreshTokenRepository,
+				fx.As(new(repository.RefreshTokenRepository)),
+			),
+		),
 
 		// Сервисы
 		fx.Provide(clients.NewProfileServiceClient),

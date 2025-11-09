@@ -74,12 +74,12 @@ func (h *AuthHandler) SetPassword(c *gin.Context) {
 
 // Login godoc
 // @Summary Аутентификация пользователя (логин)
-// @Description Аутентифицирует пользователя по email и паролю и возвращает JWT access токен.
+// @Description Аутентифицирует пользователя по email и паролю и возвращает пару JWT токенов (access и refresh).
 // @Tags auth
 // @Accept   json
 // @Produce  json
 // @Param   credentials body handler.LoginRequest true "Учетные данные для входа"
-// @Success 200 {object} handler.LoginResponse "Успешная аутентификация"
+// @Success 200 {object} handler.LoginResponse "Успешная аутентификация, возвращает access и refresh токены" // ИЗМЕНЕНО
 // @Failure 400 {object} object{error=string} "Некорректные входные данные"
 // @Failure 401 {object} object{error=string} "Неверные учетные данные"
 // @Failure 403 {object} object{error=string} "Аккаунт не подтвержден"
@@ -93,7 +93,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	token, err := h.authService.Login(c.Request.Context(), req.Email, req.Password)
+	accessToken, refreshToken, err := h.authService.Login(c.Request.Context(), req.Email, req.Password)
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrInvalidCredentials):
@@ -113,5 +113,75 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 	h.log.Info("Пользователь успешно вошел в систему", slog.String("email", req.Email))
 
-	c.JSON(http.StatusOK, LoginResponse{Token: token})
+	c.JSON(http.StatusOK, LoginResponse{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+	})
+}
+
+// Refresh godoc
+// @Summary Обновление пары access и refresh токенов
+// @Description Принимает валидный refresh токен и возвращает новую пару access и refresh токенов. Эта операция также инвалидирует (удаляет) использованный refresh токен (token rotation).
+// @Tags auth
+// @Accept   json
+// @Produce  json
+// @Param   token body handler.RefreshRequest true "Refresh токен для обновления"
+// @Success 200 {object} handler.LoginResponse "Новая пара токенов"
+// @Failure 400 {object} object{error=string} "Некорректные входные данные"
+// @Failure 401 {object} object{error=string} "Невалидный, просроченный или уже использованный refresh токен"
+// @Failure 500 {object} object{error=string} "Внутренняя ошибка сервера"
+// @Router /auth/refresh [post]
+func (h *AuthHandler) Refresh(c *gin.Context) {
+	var req RefreshRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		h.log.Warn("Ошибка парсинга JSON в Refresh", slog.Any("error", err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректные входные данные"})
+		return
+	}
+
+	newAccessToken, newRefreshToken, err := h.authService.RefreshAccessToken(c.Request.Context(), req.RefreshToken)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidToken) {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+			return
+		}
+		h.log.Error("Необработанная ошибка в RefreshAccessToken", slog.Any("error", err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера"})
+		return
+	}
+
+	c.JSON(http.StatusOK, LoginResponse{
+		AccessToken:  newAccessToken,
+		RefreshToken: newRefreshToken,
+	})
+}
+
+// Logout godoc
+// @Summary Выход из системы (инвалидация refresh токена)
+// @Description Принимает refresh токен и удаляет его из системы, предотвращая его дальнейшее использование для обновления сессии.
+// @Tags auth
+// @Accept   json
+// @Produce  json
+// @Param   token body handler.LogoutRequest true "Refresh токен для инвалидации"
+// @Success 204 "Успешный выход, нет тела ответа"
+// @Failure 400 {object} object{error=string} "Некорректные входные данные"
+// @Failure 500 {object} object{error=string} "Внутренняя ошибка сервера"
+// @Router /auth/logout [post]
+func (h *AuthHandler) Logout(c *gin.Context) {
+	var req LogoutRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		h.log.Warn("Ошибка парсинга JSON в Logout", slog.Any("error", err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректные входные данные"})
+		return
+	}
+
+	err := h.authService.Logout(c.Request.Context(), req.RefreshToken)
+	if err != nil {
+		h.log.Error("Необработанная ошибка из AuthService при выходе из системы", slog.Any("error", err))
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера"})
+		return
+	}
+
+	h.log.Info("Запрос на выход из системы успешно обработан")
+	c.Status(http.StatusNoContent)
 }

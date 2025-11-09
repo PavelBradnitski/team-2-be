@@ -1,38 +1,43 @@
 package config
 
 import (
-	"os"
+	"fmt"
+	"time"
 
+	"github.com/caarlos0/env/v10"
 	"github.com/joho/godotenv"
 )
 
 // PostgresConfig хранит параметры для подключения к базе данных PostgreSQL.
 type PostgresConfig struct {
-	User     string
-	Password string
-	Host     string
-	Port     string
-	DBName   string
+	User     string `env:"DB_USER,required"`
+	Password string `env:"DB_PASSWORD,required"`
+	Host     string `env:"DB_HOST,required"`
+	Port     string `env:"DB_PORT,required"`
+	DBName   string `env:"DB_NAME,required"`
 }
 
 // SMTPConfig хранит параметры для подключения к SMTP-серверу (MailHog).
 type SMTPConfig struct {
-	Host   string
-	Port   string
-	Sender string // Email, от имени которого будут отправляться письма
+	Host   string `env:"SMTP_HOST,required"`
+	Port   string `env:"SMTP_PORT,required"`
+	Sender string `env:"SMTP_SENDER,required"`
 }
 
 // AppConfig хранит общие параметры приложения.
 type AppConfig struct {
-	ProfileServiceURL string
-	JWTSecret         string // Секретный ключ для подписи JWT
-	FrontendURL       string // URL фронтенда для генерации ссылок в письмах
-	Env               string // определяем prod или dev для логгера
+	ProfileServiceURL   string        `env:"PROFILE_SERVICE_URL,required"`
+	JWTSecret           string        `env:"JWT_SECRET,required"`
+	FrontendURL         string        `env:"FRONTEND_URL,required"`
+	Env                 string        // определяем prod или dev для логгера
+	AccessTokenTTL      time.Duration `env:"ACCESS_TOKEN_TTL" envDefault:"15m"`
+	RefreshTokenTTL     time.Duration `env:"REFRESH_TOKEN_TTL" envDefault:"720h"`
+	SetPasswordTokenTTL time.Duration `env:"SET_PASSWORD_TOKEN_TTL" envDefault:"24h"`
 }
 
 // Config - это общая структура конфигурации для всего приложения.
 type Config struct {
-	ServerPort string
+	ServerPort string `env:"USER_SERVICE_PORT,required"`
 
 	DB   PostgresConfig
 	SMTP SMTPConfig
@@ -41,29 +46,12 @@ type Config struct {
 
 // Load загружает конфигурацию из .env файла и переменных окружения.
 func Load() (*Config, error) {
-	// Загружаем .env файл, если он существует. Ошибку игнорируем, т.к. в Docker'е переменных может и не быть.
 	_ = godotenv.Load()
 
-	cfg := &Config{
-		ServerPort: os.Getenv("USER_SERVICE_PORT"),
-		DB: PostgresConfig{
-			User:     os.Getenv("DB_USER"),
-			Password: os.Getenv("DB_PASSWORD"),
-			Host:     os.Getenv("DB_HOST"),
-			Port:     os.Getenv("DB_PORT"),
-			DBName:   os.Getenv("DB_NAME"),
-		},
-		SMTP: SMTPConfig{
-			Host:   os.Getenv("SMTP_HOST"),
-			Port:   os.Getenv("SMTP_PORT"),
-			Sender: os.Getenv("SMTP_SENDER"),
-		},
-		App: AppConfig{
-			JWTSecret:         os.Getenv("JWT_SECRET"),
-			FrontendURL:       os.Getenv("FRONTEND_URL"),
-			Env:               os.Getenv("ENV_MODE"),
-			ProfileServiceURL: os.Getenv("PROFILE_SERVICE_URL"),
-		},
+	cfg := &Config{}
+
+	if err := env.Parse(cfg); err != nil {
+		return nil, fmt.Errorf("ошибка парсинга конфигурации: %w", err)
 	}
 
 	return cfg, nil
