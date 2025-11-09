@@ -135,39 +135,28 @@ func (c *httpProfileServiceClient) CreateProfile(ctx context.Context, firstName,
 	return respBody.ID, nil
 }
 
-// DeleteProfile отправляет запрос на удаление профиля в profile-service.
 func (c *httpProfileServiceClient) DeleteProfile(ctx context.Context, profileID string) error {
-	log := c.log.With(slog.String("service", "profile-service"), slog.String("method", "DeleteProfile"), slog.String("profile_id", profileID))
+	url := fmt.Sprintf("%s/api/v1/internal/profiles/%s", c.baseURL, profileID)
 
-	log.Info("Отправка запроса на удаление профиля (компенсация)")
-
-	url := fmt.Sprintf("%s/api/v1/profile/%s", c.baseURL, profileID)
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, url, nil)
+	req, err := http.NewRequestWithContext(ctx, "DELETE", url, nil)
 	if err != nil {
-		log.Error("Ошибка создания HTTP-запроса на удаление", slog.Any("error", err))
-		return fmt.Errorf("ошибка создания запроса на удаление профиля: %w", err)
+		return err
 	}
-	if authToken, ok := ctx.Value(contextkeys.AuthTokenKey).(string); ok && authToken != "" {
-		req.Header.Set("Authorization", authToken)
+
+	if token, ok := ctx.Value(contextkeys.AuthTokenKey).(string); ok {
+		req.Header.Set("Authorization", token)
 	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		log.Error("Ошибка выполнения HTTP-запроса на удаление", slog.Any("error", err))
-		return fmt.Errorf("ошибка при вызове удаления профиля: %w", err)
+		return err
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
-		bodyBytes, _ := io.ReadAll(resp.Body)
-		log.Warn("profile-service ответил с ошибкой при удалении",
-			slog.Int("status_code", resp.StatusCode),
-			slog.String("response_body", string(bodyBytes)),
-		)
-		return fmt.Errorf("profile-service ответил с ошибкой при удалении: статус %d", resp.StatusCode)
+	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusNotFound {
+		return fmt.Errorf("profile-service returned status %d for profile deletion", resp.StatusCode)
 	}
 
-	log.Info("Профиль успешно удален (компенсация завершена)")
 	return nil
 }
 

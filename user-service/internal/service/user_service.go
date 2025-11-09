@@ -151,8 +151,9 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 	profileIDStr := strconv.Itoa(int(profileID))
 	defer func() {
 		if err != nil {
+			compensationCtx := context.WithValue(context.Background(), contextkeys.AuthTokenKey, authToken)
 			s.log.Warn("Произошла ошибка, запускается компенсация: удаление профиля", slog.Int64("profile_id", profileID))
-			if compensationErr := s.profileClient.DeleteProfile(context.Background(), profileIDStr); compensationErr != nil {
+			if compensationErr := s.profileClient.DeleteProfile(compensationCtx, profileIDStr); compensationErr != nil {
 				s.log.Error("КРИТИЧЕСКАЯ ОШИБКА: Компенсация не удалась. Профиль может остаться 'осиротевшим'",
 					slog.Int64("profile_id", profileID),
 					slog.Any("compensation_error", compensationErr),
@@ -172,12 +173,13 @@ func (s *UserService) CreateUser(ctx context.Context, args CreateUserArgs) (*mod
 	now := time.Now()
 
 	user := &models.User{
-		ProfileId: profileID,
-		Email:     args.Email,
-		Role:      roles.Role(args.Role),
-		Status:    models.StatusPendingConfirmation,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ProfileId:    profileID,
+		Email:        args.Email,
+		Role:         roles.Role(args.Role),
+		Status:       models.StatusPendingConfirmation,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+		PasswordHash: "",
 	}
 
 	if err = s.repo.CreateInTx(ctx, tx, user); err != nil {
