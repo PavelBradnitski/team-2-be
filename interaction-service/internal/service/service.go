@@ -26,12 +26,12 @@ type InteractionService interface {
 
 type interactionService struct {
 	repo          repository.InteractionRepository
-	profileClient *clients.ProfileServiceClient
+	profileClient clients.ProfileClient
 	log           *slog.Logger
 }
 
 // NewInteractionService создает новый экземпляр сервиса.
-func NewInteractionService(repo repository.InteractionRepository, profileClient *clients.ProfileServiceClient, log *slog.Logger) InteractionService {
+func NewInteractionService(repo repository.InteractionRepository, profileClient clients.ProfileClient, log *slog.Logger) InteractionService {
 	return &interactionService{
 		repo:          repo,
 		profileClient: profileClient,

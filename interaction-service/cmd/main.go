@@ -57,7 +57,9 @@ func main() {
 				return cfg.JWTSecret
 			},
 
-			clients.NewProfileServiceClient,
+			func(params clients.ProfileServiceParams) clients.ProfileClient {
+				return clients.NewProfileServiceClient(params)
+			},
 			fx.Annotate(
 				func(cfg *config.Config) string {
 					return cfg.ProfileServiceURL
@@ -69,9 +71,6 @@ func main() {
 			postgres.NewPostgresDB,
 
 			// Слой данных
-			// func(db *pgxpool.Pool, log *slog.Logger) repository.InteractionRepository {
-			// 	return repository.NewPostgresRepository(db, log)
-			// },
 			repository.NewPostgresRepository,
 
 			// Слой бизнес-логики
