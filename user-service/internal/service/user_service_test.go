@@ -120,9 +120,18 @@ func (m *MockAuthService) SetPassword(ctx context.Context, token, password strin
 	args := m.Called(ctx, token, password)
 	return args.Error(0)
 }
-func (m *MockAuthService) Login(ctx context.Context, email, password string) (string, error) {
+func (m *MockAuthService) Login(ctx context.Context, email, password string) (string, string, error) {
 	args := m.Called(ctx, email, password)
-	return args.String(0), args.Error(1)
+	return args.String(0), args.String(1), args.Error(1)
+}
+
+func (m *MockAuthService) Logout(ctx context.Context, refreshToken string) error {
+	args := m.Called(ctx, refreshToken)
+	return args.Error(0)
+}
+func (m *MockAuthService) RefreshAccessToken(ctx context.Context, refreshToken string) (string, string, error) {
+	args := m.Called(ctx, refreshToken)
+	return args.String(0), args.String(1), args.Error(1)
 }
 func (m *MockAuthService) ValidateAccessToken(tokenString string) (*AuthClaims, error) {
 	args := m.Called(tokenString)

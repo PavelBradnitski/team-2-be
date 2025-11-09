@@ -6,10 +6,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"mime/multipart"
+	"net/textproto"
+	"strings"
+	"testing"
 	"time"
 
 	minio "github.com/minio/minio-go/v7"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/dto"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/models"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/config"
 )
 
 type fakeRepo struct {
@@ -113,107 +120,121 @@ func (s *fakeStorage) GetPresignedURL(ctx context.Context, objectName string, ex
 	return fmt.Sprintf("https://fake-storage.com/presigned/%s?expires=%s", objectName, expires), nil
 }
 
-// func TestProfileService_UpdateProfile(t *testing.T) {
-// 	repo := &fakeRepo{
-// 		profile: &models.Profile{ID: 1, FirstName: "Иван", LastName: "Иванов"},
-// 	}
-// 	storage := &fakeStorage{bucketExists: true}
-// 	cfg := &config.Config{
-// 		Minio: config.MinioConfig{
-// 			Bucket:         "avatars",
-// 			Endpoint:       "localhost:9000",
-// 			PublicEndpoint: "cdn.example.com",
-// 		},
-// 	}
-// 	svc := NewProfileService(repo, storage, cfg, slogDiscard())
+type fakeUserServiceClient struct {
+	GetProfileIDsForUserIDsFunc func(ctx context.Context, userIDs []int64) (map[int64]int64, error)
+}
 
-// 	resp, err := svc.UpdateProfile(context.Background(), 1, dto.UpdateProfileRequest{
-// 		FirstName: "Петр",
-// 		LastName:  "Петров",
-// 	})
-// 	if err != nil {
-// 		t.Fatalf("expected no error, got %v", err)
-// 	}
-// 	if resp.FirstName != "Петр" || resp.LastName != "Петров" {
-// 		t.Fatalf("unexpected response %+v", resp)
-// 	}
-// }
+func (m *fakeUserServiceClient) GetProfileIDsForUserIDs(ctx context.Context, userIDs []int64) (map[int64]int64, error) {
+	if m.GetProfileIDsForUserIDsFunc != nil {
+		return m.GetProfileIDsForUserIDsFunc(ctx, userIDs)
+	}
+	return make(map[int64]int64), nil
+}
 
-// func TestProfileService_UploadPhoto(t *testing.T) {
-// 	repo := &fakeRepo{
-// 		profile: &models.Profile{ID: 42, FirstName: "Иван", LastName: "Иванов"},
-// 	}
-// 	storage := &fakeStorage{bucketExists: true}
-// 	cfg := &config.Config{
-// 		Minio: config.MinioConfig{
-// 			Bucket:         "avatars",
-// 			Endpoint:       "storage.local",
-// 			PublicEndpoint: "cdn.example.com",
-// 		},
-// 	}
-// 	svc := NewProfileService(repo, storage, cfg, slogDiscard())
+func TestProfileService_UpdateProfile(t *testing.T) {
+	repo := &fakeRepo{
+		profile: &models.Profile{ID: 1, FirstName: "Иван", LastName: "Иванов"},
+	}
+	storage := &fakeStorage{bucketExists: true}
+	userServiceClient := &fakeUserServiceClient{}
+	cfg := &config.Config{
+		Minio: config.MinioConfig{
+			Bucket:         "avatars",
+			Endpoint:       "localhost:9000",
+			PublicEndpoint: "cdn.example.com",
+		},
+	}
+	svc := NewProfileService(repo, storage, cfg, userServiceClient, slogDiscard())
 
-// 	body := []byte("fake-image")
-// 	file := &fakeFile{bytes.NewReader(body)}
-// 	header := &multipart.FileHeader{
-// 		Filename: "avatar.png",
-// 		Size:     int64(len(body)),
-// 		Header:   textproto.MIMEHeader{"Content-Type": []string{"image/png"}},
-// 	}
+	resp, err := svc.UpdateProfile(context.Background(), 1, dto.UpdateProfileRequest{
+		FirstName: "Петр",
+		LastName:  "Петров",
+	})
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if resp.FirstName != "Петр" || resp.LastName != "Петров" {
+		t.Fatalf("unexpected response %+v", resp)
+	}
+}
 
-// 	returnedURL, err := svc.UploadPhoto(context.Background(), 42, file, header)
-// 	// Assert
-// 	if err != nil {
-// 		t.Fatalf("expected no error, got %v", err)
-// 	}
+func TestProfileService_UploadPhoto(t *testing.T) {
+	repo := &fakeRepo{
+		profile: &models.Profile{ID: 42, FirstName: "Иван", LastName: "Иванов"},
+	}
+	storage := &fakeStorage{bucketExists: true}
+	userServiceClient := &fakeUserServiceClient{}
+	cfg := &config.Config{
+		Minio: config.MinioConfig{
+			Bucket:         "avatars",
+			Endpoint:       "storage.local",
+			PublicEndpoint: "cdn.example.com",
+		},
+	}
+	svc := NewProfileService(repo, storage, cfg, userServiceClient, slogDiscard())
 
-// 	if !strings.Contains(returnedURL, "presigned") {
-// 		t.Errorf("expected a presigned URL to be returned, but got %s", returnedURL)
-// 	}
+	body := []byte("fake-image")
+	file := &fakeFile{bytes.NewReader(body)}
+	header := &multipart.FileHeader{
+		Filename: "avatar.png",
+		Size:     int64(len(body)),
+		Header:   textproto.MIMEHeader{"Content-Type": []string{"image/png"}},
+	}
 
-// 	if repo.profile.AvatarURL == nil {
-// 		t.Fatal("avatar object name was not stored in repository (is nil)")
-// 	}
+	returnedURL, err := svc.UploadPhoto(context.Background(), 42, file, header)
+	// Assert
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
 
-// 	if strings.HasPrefix(*repo.profile.AvatarURL, "http") {
-// 		t.Errorf("expected object name to be stored in repo, but got a full URL: %s", *repo.profile.AvatarURL)
-// 	}
+	if !strings.Contains(returnedURL, "presigned") {
+		t.Errorf("expected a presigned URL to be returned, but got %s", returnedURL)
+	}
 
-// 	if storage.lastObject == "" {
-// 		t.Fatal("expected storage.PutObject to be called")
-// 	}
+	if repo.profile.AvatarURL == nil {
+		t.Fatal("avatar object name was not stored in repository (is nil)")
+	}
 
-// 	if *repo.profile.AvatarURL != storage.lastObject {
-// 		t.Errorf("object name in repo (%s) does not match object name in storage (%s)", *repo.profile.AvatarURL, storage.lastObject)
-// 	}
-// }
+	if strings.HasPrefix(*repo.profile.AvatarURL, "http") {
+		t.Errorf("expected object name to be stored in repo, but got a full URL: %s", *repo.profile.AvatarURL)
+	}
 
-// func TestProfileService_DeletePhoto(t *testing.T) {
-// 	existingURL := "https://cdn.example.com/avatars/42-test.png"
-// 	repo := &fakeRepo{
-// 		profile: &models.Profile{ID: 42, FirstName: "Иван", LastName: "Иванов", AvatarURL: &existingURL},
-// 	}
-// 	storage := &fakeStorage{bucketExists: true}
-// 	cfg := &config.Config{
-// 		Minio: config.MinioConfig{
-// 			Bucket:         "avatars",
-// 			Endpoint:       "storage.local",
-// 			PublicEndpoint: "cdn.example.com",
-// 		},
-// 	}
-// 	svc := NewProfileService(repo, storage, cfg, slogDiscard())
+	if storage.lastObject == "" {
+		t.Fatal("expected storage.PutObject to be called")
+	}
 
-// 	if err := svc.DeletePhoto(context.Background(), 42); err != nil {
-// 		t.Fatalf("expected no error, got %v", err)
-// 	}
-// 	if repo.profile.AvatarURL != nil {
-// 		t.Fatalf("expected avatar to be cleared")
-// 	}
-// 	if storage.removed == "" {
-// 		t.Fatalf("expected RemoveObject to be called")
-// 	}
-// }
+	if *repo.profile.AvatarURL != storage.lastObject {
+		t.Errorf("object name in repo (%s) does not match object name in storage (%s)", *repo.profile.AvatarURL, storage.lastObject)
+	}
+}
 
-// func slogDiscard() *slog.Logger {
-// 	return slog.New(slog.NewTextHandler(io.Discard, nil))
-// }
+func TestProfileService_DeletePhoto(t *testing.T) {
+	existingURL := "https://cdn.example.com/avatars/42-test.png"
+	repo := &fakeRepo{
+		profile: &models.Profile{ID: 42, FirstName: "Иван", LastName: "Иванов", AvatarURL: &existingURL},
+	}
+	storage := &fakeStorage{bucketExists: true}
+	userServiceClient := &fakeUserServiceClient{}
+	cfg := &config.Config{
+		Minio: config.MinioConfig{
+			Bucket:         "avatars",
+			Endpoint:       "storage.local",
+			PublicEndpoint: "cdn.example.com",
+		},
+	}
+	svc := NewProfileService(repo, storage, cfg, userServiceClient, slogDiscard())
+
+	if err := svc.DeletePhoto(context.Background(), 42); err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if repo.profile.AvatarURL != nil {
+		t.Fatalf("expected avatar to be cleared")
+	}
+	if storage.removed == "" {
+		t.Fatalf("expected RemoveObject to be called")
+	}
+}
+
+func slogDiscard() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}

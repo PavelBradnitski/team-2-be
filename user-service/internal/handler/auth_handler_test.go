@@ -20,9 +20,11 @@ import (
 // mockAuthService - это "мок" для AuthService.
 type mockAuthService struct {
 	SetPasswordFunc              func(ctx context.Context, token, password string) error
-	LoginFunc                    func(ctx context.Context, email, password string) (string, error)
+	LoginFunc                    func(ctx context.Context, email, password string) (string, string, error)
 	GenerateSetPasswordTokenFunc func(userID int64) (string, error)
 	ValidateAccessTokenFunc      func(tokenString string) (*service.AuthClaims, error)
+	RefreshAccessTokenFunc       func(ctx context.Context, refreshToken string) (string, string, error)
+	LogoutFunc                   func(ctx context.Context, refreshToken string) error
 }
 
 // Убедимся, что наш мок удовлетворяет новому интерфейсу.
@@ -31,7 +33,7 @@ var _ service.AuthServiceProvider = (*mockAuthService)(nil)
 func (m *mockAuthService) SetPassword(ctx context.Context, token, password string) error {
 	return m.SetPasswordFunc(ctx, token, password)
 }
-func (m *mockAuthService) Login(ctx context.Context, email, password string) (string, error) {
+func (m *mockAuthService) Login(ctx context.Context, email, password string) (string, string, error) {
 	return m.LoginFunc(ctx, email, password)
 }
 func (m *mockAuthService) GenerateSetPasswordToken(userID int64) (string, error) {
@@ -39,6 +41,12 @@ func (m *mockAuthService) GenerateSetPasswordToken(userID int64) (string, error)
 }
 func (m *mockAuthService) ValidateAccessToken(tokenString string) (*service.AuthClaims, error) {
 	return m.ValidateAccessTokenFunc(tokenString)
+}
+func (m *mockAuthService) RefreshAccessToken(ctx context.Context, refreshToken string) (string, string, error) {
+	return m.RefreshAccessTokenFunc(ctx, refreshToken)
+}
+func (m *mockAuthService) Logout(ctx context.Context, refreshToken string) error {
+	return m.LogoutFunc(ctx, refreshToken)
 }
 
 // setupAuthTestRouter создает тестовый Gin-роутер с AuthHandler.
@@ -159,19 +167,19 @@ func TestAuthHandler_Login(t *testing.T) {
 			name:        "Success",
 			requestBody: `{"email": "test@example.com", "password": "password123"}`,
 			setupMock: func(mock *mockAuthService) {
-				mock.LoginFunc = func(ctx context.Context, email, password string) (string, error) {
-					return "fake-jwt-token", nil
+				mock.LoginFunc = func(ctx context.Context, email, password string) (string, string, error) {
+					return "fake-jwt-token", "fake-refresh-token", nil
 				}
 			},
 			expectedStatus:       http.StatusOK,
-			expectedBodyContains: `"token":"fake-jwt-token"`,
+			expectedBodyContains: `"accessToken":"fake-jwt-token"`,
 		},
 		{
 			name:        "Invalid Credentials",
 			requestBody: `{"email": "test@example.com", "password": "wrongpassword"}`,
 			setupMock: func(mock *mockAuthService) {
-				mock.LoginFunc = func(ctx context.Context, email, password string) (string, error) {
-					return "", service.ErrInvalidCredentials
+				mock.LoginFunc = func(ctx context.Context, email, password string) (string, string, error) {
+					return "", "", service.ErrInvalidCredentials
 				}
 			},
 			expectedStatus:       http.StatusUnauthorized,
@@ -181,8 +189,8 @@ func TestAuthHandler_Login(t *testing.T) {
 			name:        "Account Not Confirmed",
 			requestBody: `{"email": "test@example.com", "password": "password123"}`,
 			setupMock: func(mock *mockAuthService) {
-				mock.LoginFunc = func(ctx context.Context, email, password string) (string, error) {
-					return "", service.ErrAccountNotConfirmed
+				mock.LoginFunc = func(ctx context.Context, email, password string) (string, string, error) {
+					return "", "", service.ErrAccountNotConfirmed
 				}
 			},
 			expectedStatus:       http.StatusForbidden,
@@ -192,8 +200,8 @@ func TestAuthHandler_Login(t *testing.T) {
 			name:        "Internal Server Error",
 			requestBody: `{"email": "test@example.com", "password": "password123"}`,
 			setupMock: func(mock *mockAuthService) {
-				mock.LoginFunc = func(ctx context.Context, email, password string) (string, error) {
-					return "", errors.New("unexpected database error")
+				mock.LoginFunc = func(ctx context.Context, email, password string) (string, string, error) {
+					return "", "", errors.New("unexpected database error")
 				}
 			},
 			expectedStatus:       http.StatusInternalServerError,
@@ -218,6 +226,9 @@ func TestAuthHandler_Login(t *testing.T) {
 			// Assert
 			assert.Equal(t, tc.expectedStatus, recorder.Code)
 			assert.Contains(t, recorder.Body.String(), tc.expectedBodyContains)
+			if tc.name == "Success" {
+				assert.Contains(t, recorder.Body.String(), `"refreshToken":"fake-refresh-token"`)
+			}
 		})
 	}
 }

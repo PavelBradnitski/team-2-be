@@ -62,3 +62,28 @@ func (m *MockUserRepository) FindProfileIDsByUserIDs(ctx context.Context, userID
 
 	return resultMap, args.Error(1)
 }
+
+// MockRefreshTokenRepository - ОБЩИЙ мок для репозитория рефреш-токенов.
+type MockRefreshTokenRepository struct {
+	mock.Mock
+}
+
+var _ repository.RefreshTokenRepository = (*MockRefreshTokenRepository)(nil)
+
+func (m *MockRefreshTokenRepository) Create(ctx context.Context, token *models.RefreshToken) error {
+	args := m.Called(ctx, token)
+	return args.Error(0)
+}
+
+func (m *MockRefreshTokenRepository) FindByToken(ctx context.Context, token string) (*models.RefreshToken, error) {
+	args := m.Called(ctx, token)
+	if rt := args.Get(0); rt != nil {
+		return rt.(*models.RefreshToken), args.Error(1)
+	}
+	return nil, args.Error(1)
+}
+
+func (m *MockRefreshTokenRepository) Delete(ctx context.Context, id int64) error {
+	args := m.Called(ctx, id)
+	return args.Error(0)
+}
