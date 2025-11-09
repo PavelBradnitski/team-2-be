@@ -44,6 +44,7 @@ func NewHandler(p HandlerParams) *Handler {
 
 func NewRouter(h *Handler) *gin.Engine {
 	router := gin.Default()
+	router.RedirectTrailingSlash = false
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	h.RegisterRoutes(router)
 	return router
