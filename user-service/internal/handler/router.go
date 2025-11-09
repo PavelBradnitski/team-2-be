@@ -27,6 +27,8 @@ func SetupRouter(cfg *config.Config, userHandler *UserHandler, authHandler *Auth
 		{
 			authAPI.POST("/set-password", authHandler.SetPassword)
 			authAPI.POST("/login", authHandler.Login)
+			authAPI.POST("/refresh", authHandler.Refresh)
+			authAPI.POST("/logout", authHandler.Logout)
 		}
 
 		usersAPI := api.Group("/users")

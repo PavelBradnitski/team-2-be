@@ -2,6 +2,10 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,6 +15,7 @@ import (
 	"github.com/golang-jwt/jwt/v4"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/config"
 	"go.uber.org/fx"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -33,17 +38,21 @@ type AuthClaims struct {
 type AuthServiceParams struct {
 	fx.In // Обязательно для Fx
 
-	Log       *slog.Logger
-	Repo      repository.UserRepository
-	JWTSecret string `name:"jwtSecret"` // Указываем имя для строки
+	Log              *slog.Logger
+	Repo             repository.UserRepository
+	RefreshTokenRepo repository.RefreshTokenRepository
+	JWTSecret        string `name:"jwtSecret"` // Указываем имя для строки
+	Config           config.AppConfig
 }
 
 // AuthServiceProvider определяет контракт для сервиса аутентификации.
 type AuthServiceProvider interface {
 	SetPassword(ctx context.Context, token, password string) error
-	Login(ctx context.Context, email, password string) (string, error)
+	Login(ctx context.Context, email, password string) (string, string, error)
 	GenerateSetPasswordToken(userID int64) (string, error)
 	ValidateAccessToken(tokenString string) (*AuthClaims, error)
+	RefreshAccessToken(ctx context.Context, refreshToken string) (string, string, error)
+	Logout(ctx context.Context, refreshToken string) error
 }
 
 // Статическая проверка, что *AuthService удовлетворяет интерфейсу.
@@ -51,18 +60,41 @@ var _ AuthServiceProvider = (*AuthService)(nil)
 
 // AuthService инкапсулирует логику аутентификации.
 type AuthService struct {
-	log       *slog.Logger
-	repo      repository.UserRepository
-	jwtSecret string
+	log                 *slog.Logger
+	repo                repository.UserRepository
+	refreshTokenRepo    repository.RefreshTokenRepository
+	jwtSecret           string
+	accessTokenTTL      time.Duration
+	refreshTokenTTL     time.Duration
+	setPasswordTokenTTL time.Duration
 }
 
 // NewAuthService создает новый экземпляр AuthService.
 func NewAuthService(params AuthServiceParams) *AuthService {
 	return &AuthService{
-		log:       params.Log,
-		repo:      params.Repo,
-		jwtSecret: params.JWTSecret,
+		log:                 params.Log,
+		repo:                params.Repo,
+		refreshTokenRepo:    params.RefreshTokenRepo,
+		jwtSecret:           params.JWTSecret,
+		accessTokenTTL:      params.Config.AccessTokenTTL,
+		refreshTokenTTL:     params.Config.RefreshTokenTTL,
+		setPasswordTokenTTL: params.Config.SetPasswordTokenTTL,
 	}
+}
+
+// generateRefreshToken создает случайную, криптостойкую строку.
+func (s *AuthService) generateRefreshToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return base64.URLEncoding.EncodeToString(b), nil
+}
+
+// hashToken хеширует токен перед сохранением/поиском в БД.
+func hashToken(token string) string {
+	hash := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(hash[:])
 }
 
 // GenerateSetPasswordToken создает JWT, который дает пользователю право установить пароль.
@@ -71,7 +103,7 @@ func (s *AuthService) GenerateSetPasswordToken(userID int64) (string, error) {
 	claims := AuthClaims{
 		UserID: userID,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(s.setPasswordTokenTTL)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			Subject:   "set_password", // Указываем назначение токена
 		},
@@ -188,7 +220,7 @@ func (s *AuthService) GenerateAccessToken(userID int64, userRole string) (string
 		UserID: userID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Audience:  jwt.ClaimStrings{string(userRole)},
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(72 * time.Hour)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(s.accessTokenTTL)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			Subject:   "access_token",
 		},
@@ -198,6 +230,11 @@ func (s *AuthService) GenerateAccessToken(userID int64, userRole string) (string
 
 	signedString, err := token.SignedString([]byte(s.jwtSecret))
 	if err != nil {
+		s.log.Error(
+			"Не удалось подписать access-токен",
+			slog.Int64("user_id", userID),
+			slog.Any("error", err),
+		)
 		return "", fmt.Errorf("не удалось подписать access токен: %w", err)
 	}
 
@@ -205,30 +242,112 @@ func (s *AuthService) GenerateAccessToken(userID int64, userRole string) (string
 }
 
 // Login проверяет учетные данные пользователя и возвращает access токен.
-func (s *AuthService) Login(ctx context.Context, email, password string) (string, error) {
+func (s *AuthService) Login(ctx context.Context, email, password string) (string, string, error) {
 	user, err := s.repo.FindByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return "", ErrInvalidCredentials
+			return "", "", ErrInvalidCredentials
 		}
 		s.log.Error("Ошибка поиска пользователя по email при входе", slog.String("email", email), slog.Any("error", err))
-		return "", err
+		return "", "", err
 	}
 
 	if user.Status != models.StatusConfirmed {
 		s.log.Warn("Попытка входа в неподтвержденный аккаунт", slog.String("email", email), slog.Int64("user_id", user.ID))
-		return "", ErrAccountNotConfirmed
+		return "", "", ErrAccountNotConfirmed
 	}
 
 	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password))
 	if err != nil {
 		s.log.Info("Неудачная попытка входа в систему", slog.String("email", email), slog.Int64("user_id", user.ID))
-		return "", ErrInvalidCredentials
+		return "", "", ErrInvalidCredentials
 	}
 
 	s.log.Info("Пользователь успешно аутентифицирован", slog.Int64("user_id", user.ID), slog.String("email", email))
+	accessToken, err := s.GenerateAccessToken(user.ID, string(user.Role))
+	if err != nil {
+		return "", "", fmt.Errorf("не удалось создать access-токен: %w", err)
+	}
 
-	return s.GenerateAccessToken(user.ID, string(user.Role))
+	refreshTokenString, err := s.generateRefreshToken()
+	if err != nil {
+		s.log.Error("Не удалось сгенерировать рефреш-токен", slog.Any("error", err))
+		return "", "", errors.New("внутренняя ошибка сервера")
+	}
+
+	refreshToken := &models.RefreshToken{
+		UserID:    user.ID,
+		TokenHash: hashToken(refreshTokenString),
+		ExpiresAt: time.Now().Add(s.refreshTokenTTL),
+	}
+	if err := s.refreshTokenRepo.Create(ctx, refreshToken); err != nil {
+		return "", "", err
+	}
+
+	s.log.Info("Пользователь успешно аутентифицирован", slog.Int64("user_id", user.ID))
+	return accessToken, refreshTokenString, nil
+}
+
+func (s *AuthService) RefreshAccessToken(ctx context.Context, refreshToken string) (string, string, error) {
+	storedToken, err := s.refreshTokenRepo.FindByToken(ctx, refreshToken)
+	if err != nil {
+		return "", "", ErrInvalidToken
+	}
+
+	if time.Now().After(storedToken.ExpiresAt) {
+		return "", "", ErrInvalidToken
+	}
+
+	if err := s.refreshTokenRepo.Delete(ctx, storedToken.ID); err != nil {
+		s.log.Error("Не удалось удалить использованный рефреш-токен", slog.Any("error", err))
+		return "", "", errors.New("внутренняя ошибка сервера")
+	}
+
+	user, err := s.repo.FindByID(ctx, storedToken.UserID)
+	if err != nil {
+		s.log.Warn("Рефреш-токен найден, но соответствующий пользователь не найден", slog.Int64("user_id", storedToken.UserID))
+		return "", "", ErrInvalidToken
+	}
+
+	newAccessToken, err := s.GenerateAccessToken(user.ID, string(user.Role))
+	if err != nil {
+		// Ошибка уже залогирована в GenerateAccessToken, просто возвращаем общую ошибку.
+		return "", "", errors.New("внутренняя ошибка сервера: не удалось создать access-токен")
+	}
+
+	newRefreshTokenString, err := s.generateRefreshToken()
+	if err != nil {
+		s.log.Error("Не удалось сгенерировать новый рефреш-токен", slog.Any("error", err))
+		return "", "", errors.New("внутренняя ошибка сервера")
+	}
+
+	newRefreshToken := &models.RefreshToken{
+		UserID:    user.ID,
+		TokenHash: hashToken(newRefreshTokenString),
+		ExpiresAt: time.Now().Add(s.refreshTokenTTL),
+	}
+	if err := s.refreshTokenRepo.Create(ctx, newRefreshToken); err != nil {
+		return "", "", errors.New("внутренняя ошибка сервера: не удалось сохранить рефреш-токен")
+	}
+
+	s.log.Info("Токены успешно обновлены", slog.Int64("user_id", user.ID))
+	return newAccessToken, newRefreshTokenString, nil
+}
+
+func (s *AuthService) Logout(ctx context.Context, refreshToken string) error {
+	storedToken, err := s.refreshTokenRepo.FindByToken(ctx, refreshToken)
+	if err != nil {
+		return nil
+	}
+
+	err = s.refreshTokenRepo.Delete(ctx, storedToken.ID)
+	if err != nil {
+		s.log.Error("Не удалось удалить рефреш-токен при выходе", slog.Any("error", err))
+		return errors.New("внутренняя ошибка сервера")
+	}
+
+	s.log.Info("Пользователь успешно вышел из системы", slog.Int64("user_id", storedToken.UserID))
+	return nil
 }
 
 // ValidateAccessToken проверяет access токен и возвращает claims из него.
