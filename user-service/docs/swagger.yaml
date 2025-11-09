@@ -1,5 +1,21 @@
 basePath: /api/v1
 definitions:
+  handler.BatchGetProfilesRequest:
+    properties:
+      user_ids:
+        items:
+          type: integer
+        type: array
+    required:
+    - user_ids
+    type: object
+  handler.BatchGetProfilesResponse:
+    properties:
+      profiles:
+        additionalProperties:
+          type: integer
+        type: object
+    type: object
   handler.CreateUserRequest:
     properties:
       email:
@@ -40,8 +56,24 @@ definitions:
     type: object
   handler.LoginResponse:
     properties:
-      token:
+      accessToken:
         type: string
+      refreshToken:
+        type: string
+    type: object
+  handler.LogoutRequest:
+    properties:
+      refreshToken:
+        type: string
+    required:
+    - refreshToken
+    type: object
+  handler.RefreshRequest:
+    properties:
+      refreshToken:
+        type: string
+    required:
+    - refreshToken
     type: object
   handler.SetPasswordRequest:
     properties:
@@ -92,8 +124,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Аутентифицирует пользователя по email и паролю и возвращает JWT
-        access токен.
+      description: Аутентифицирует пользователя по email и паролю и возвращает пару
+        JWT токенов (access и refresh).
       parameters:
       - description: Учетные данные для входа
         in: body
@@ -105,7 +137,8 @@ paths:
       - application/json
       responses:
         "200":
-          description: Успешная аутентификация
+          description: Успешная аутентификация, возвращает access и refresh токены"
+            // ИЗМЕНЕНО
           schema:
             $ref: '#/definitions/handler.LoginResponse'
         "400":
@@ -137,6 +170,86 @@ paths:
                 type: string
             type: object
       summary: Аутентификация пользователя (логин)
+      tags:
+      - auth
+  /auth/logout:
+    post:
+      consumes:
+      - application/json
+      description: Принимает refresh токен и удаляет его из системы, предотвращая
+        его дальнейшее использование для обновления сессии.
+      parameters:
+      - description: Refresh токен для инвалидации
+        in: body
+        name: token
+        required: true
+        schema:
+          $ref: '#/definitions/handler.LogoutRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Успешный выход, нет тела ответа
+        "400":
+          description: Некорректные входные данные
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      summary: Выход из системы (инвалидация refresh токена)
+      tags:
+      - auth
+  /auth/refresh:
+    post:
+      consumes:
+      - application/json
+      description: Принимает валидный refresh токен и возвращает новую пару access
+        и refresh токенов. Эта операция также инвалидирует (удаляет) использованный
+        refresh токен (token rotation).
+      parameters:
+      - description: Refresh токен для обновления
+        in: body
+        name: token
+        required: true
+        schema:
+          $ref: '#/definitions/handler.RefreshRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Новая пара токенов
+          schema:
+            $ref: '#/definitions/handler.LoginResponse'
+        "400":
+          description: Некорректные входные данные
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "401":
+          description: Невалидный, просроченный или уже использованный refresh токен
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      summary: Обновление пары access и refresh токенов
       tags:
       - auth
   /auth/set-password:
@@ -421,6 +534,45 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: Изменить роль пользователя
+      tags:
+      - users
+  /users/batch-get-profiles:
+    post:
+      consumes:
+      - application/json
+      description: Принимает список ID пользователей и возвращает мапу [userID ->
+        profileID].
+      parameters:
+      - description: Список ID пользователей
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.BatchGetProfilesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Мапа с ID профилей
+          schema:
+            $ref: '#/definitions/handler.BatchGetProfilesResponse'
+        "400":
+          description: Некорректные входные данные
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Внутренняя ошибка сервера
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - ApiKeyAuth: []
+      summary: Получить ID профилей для списка ID пользователей
       tags:
       - users
 securityDefinitions:
