@@ -57,8 +57,8 @@ func main() {
 				return cfg.JWTSecret
 			},
 
-			func(params clients.ProfileServiceParams) clients.ProfileClient {
-				return clients.NewProfileServiceClient(params)
+			func(cfg *config.Config) clients.ProfileClient {
+				return clients.NewHTTPProfileClient(cfg.ProfileServiceURL)
 			},
 			fx.Annotate(
 				func(cfg *config.Config) string {

@@ -70,12 +70,6 @@ func (s *interactionService) ListComments(ctx context.Context, documentID int64,
 	const op = "service.ListComments"
 	log := s.log.With(slog.String("op", op))
 
-	authToken, err := getTokenFromCtx(ctx)
-	if err != nil {
-		log.Error("cannot get auth token from context", slog.Any("error", err))
-		return nil, err
-	}
-
 	comments, err := s.repo.GetCommentsByDocumentID(ctx, documentID, limit, offset)
 	if err != nil {
 		return nil, err
@@ -90,7 +84,7 @@ func (s *interactionService) ListComments(ctx context.Context, documentID int64,
 		authorIDs = append(authorIDs, c.UserID)
 	}
 
-	profiles, err := s.profileClient.GetProfilesByIDs(ctx, authorIDs, authToken)
+	profiles, err := s.profileClient.GetProfilesInfo(ctx, authorIDs)
 	if err != nil {
 		// Не возвращаем ошибку, а работаем с тем, что есть (graceful degradation)
 		log.Warn("failed to get profiles for comments, returning partial data", slog.Any("error", err))
@@ -118,12 +112,6 @@ func (s *interactionService) ListReadByUsers(ctx context.Context, documentID int
 	const op = "service.ListReadByUsers"
 	log := s.log.With(slog.String("op", op))
 
-	authToken, err := getTokenFromCtx(ctx)
-	if err != nil {
-		log.Error("cannot get auth token from context", slog.Any("error", err))
-		return nil, err
-	}
-
 	statuses, err := s.repo.GetReadByUsers(ctx, documentID, limit, offset)
 	if err != nil {
 		return nil, err
@@ -138,7 +126,7 @@ func (s *interactionService) ListReadByUsers(ctx context.Context, documentID int
 		userIDs = append(userIDs, status.UserID)
 	}
 
-	profiles, err := s.profileClient.GetProfilesByIDs(ctx, userIDs, authToken)
+	profiles, err := s.profileClient.GetProfilesInfo(ctx, userIDs)
 	if err != nil {
 		log.Warn("failed to get profiles for read statuses, returning partial data", slog.Any("error", err))
 	}
@@ -159,12 +147,6 @@ func (s *interactionService) ListReadByUsers(ctx context.Context, documentID int
 func (s *interactionService) GetInteractionData(ctx context.Context, documentIDs []int64, currentUserID int64) (map[int64]models.InteractionData, error) {
 	const op = "service.GetInteractionData"
 	log := s.log.With(slog.String("op", op))
-
-	authToken, err := getTokenFromCtx(ctx)
-	if err != nil {
-		log.Error("cannot get auth token from context", slog.Any("error", err))
-		return nil, err
-	}
 
 	dataMap, err := s.repo.GetInteractionData(ctx, documentIDs, currentUserID)
 	if err != nil {
@@ -187,7 +169,7 @@ func (s *interactionService) GetInteractionData(ctx context.Context, documentIDs
 		uniqueUserIDs = append(uniqueUserIDs, id)
 	}
 
-	profiles, err := s.profileClient.GetProfilesByIDs(ctx, uniqueUserIDs, authToken)
+	profiles, err := s.profileClient.GetProfilesInfo(ctx, uniqueUserIDs)
 	if err != nil {
 		log.Warn("failed to get profiles for interaction data comments, returning partial data", slog.Any("error", err))
 	}

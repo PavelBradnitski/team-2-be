@@ -41,17 +41,17 @@ func (m *MockProfileClient) EXPECT() *MockProfileClientMockRecorder {
 	return m.recorder
 }
 
-// GetProfilesByIDs mocks base method.
-func (m *MockProfileClient) GetProfilesByIDs(ctx context.Context, profileIDs []int64, authToken string) (map[int64]clients.ProfileInfo, error) {
+// GetProfilesInfo mocks base method.
+func (m *MockProfileClient) GetProfilesInfo(ctx context.Context, userIDs []int64) (map[int64]clients.ProfileInfo, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetProfilesByIDs", ctx, profileIDs, authToken)
+	ret := m.ctrl.Call(m, "GetProfilesInfo", ctx, userIDs)
 	ret0, _ := ret[0].(map[int64]clients.ProfileInfo)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// GetProfilesByIDs indicates an expected call of GetProfilesByIDs.
-func (mr *MockProfileClientMockRecorder) GetProfilesByIDs(ctx, profileIDs, authToken any) *gomock.Call {
+// GetProfilesInfo indicates an expected call of GetProfilesInfo.
+func (mr *MockProfileClientMockRecorder) GetProfilesInfo(ctx, userIDs any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetProfilesByIDs", reflect.TypeOf((*MockProfileClient)(nil).GetProfilesByIDs), ctx, profileIDs, authToken)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetProfilesInfo", reflect.TypeOf((*MockProfileClient)(nil).GetProfilesInfo), ctx, userIDs)
 }
