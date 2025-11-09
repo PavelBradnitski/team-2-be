@@ -43,6 +43,7 @@ func main() {
 	{
 		authRoutes := api.Group("/auth")
 		{
+			authRoutes.Any("", proxyFunc(userProxy))
 			authRoutes.Any("/*proxyPath", proxyFunc(userProxy))
 		}
 
