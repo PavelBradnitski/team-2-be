@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -10,8 +13,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/contextkeys"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/dto"
 )
+
+var errAuthHeaderMissing = errors.New("authorization header is missing")
 
 func (h *Handler) loggingMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -36,47 +42,54 @@ func (h *Handler) loggingMiddleware() gin.HandlerFunc {
 
 func (h *Handler) authMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		authHeader := c.GetHeader("Authorization")
-		if authHeader == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "authorization header missing"})
-			return
-		}
-
-		parts := strings.SplitN(authHeader, " ", 2)
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "bearer") {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "invalid authorization header"})
-			return
-		}
-
-		tokenString := parts[1]
-		claims := jwt.MapClaims{}
-		token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
-			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-				return nil, jwt.ErrSignatureInvalid
-			}
-			return []byte(h.jwtSecret), nil
-		})
-		if err != nil || !token.Valid {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "invalid token"})
-			return
-		}
-
-		userID, err := extractUserID(claims)
+		err := h.validateAndSetClaims(c)
 		if err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "invalid user_id claim"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: err.Error()})
 			return
 		}
-
-		role, err := extractRole(claims)
-		if err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, dto.ErrorResponse{Error: "invalid role claim"})
-			return
-		}
-
-		c.Set("userID", userID)
-		c.Set("userRole", role)
 		c.Next()
 	}
+}
+
+func (h *Handler) validateAndSetClaims(c *gin.Context) error {
+	authHeader := c.GetHeader("Authorization")
+	if authHeader == "" {
+		return errAuthHeaderMissing
+	}
+
+	headerParts := strings.Split(authHeader, " ")
+	if len(headerParts) != 2 || !strings.EqualFold(headerParts[0], "Bearer") {
+		return fmt.Errorf("invalid Authorization header format")
+	}
+	tokenString := headerParts[1]
+
+	claims := jwt.MapClaims{}
+	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+		}
+		return []byte(h.jwtSecret), nil
+	})
+	if err != nil || !token.Valid {
+		return fmt.Errorf("invalid token")
+	}
+
+	// Извлекаем userID и userRole (ваша логика может отличаться, адаптируйте при необходимости)
+	userIDFloat, ok := claims["user_id"].(float64)
+	if !ok {
+		return fmt.Errorf("invalid token: user_id claim is missing or not a number")
+	}
+	c.Set("userID", int64(userIDFloat))
+
+	if roleClaim, ok := claims["role"].(string); ok {
+		c.Set("userRole", roleClaim)
+	}
+
+	parentCtx := c.Request.Context()
+	ctxWithToken := context.WithValue(parentCtx, contextkeys.AuthTokenKey, authHeader)
+	c.Request = c.Request.WithContext(ctxWithToken)
+
+	return nil // Успех
 }
 
 // func (h *Handler) requireRole(allowed ...roles.Role) gin.HandlerFunc {

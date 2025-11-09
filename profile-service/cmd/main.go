@@ -13,6 +13,7 @@ import (
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxevent"
 
+	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/client"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/handler"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/service"
@@ -66,6 +67,9 @@ func main() {
 			},
 			func(pool *pgxpool.Pool, logger *slog.Logger) repository.ProfileRepository {
 				return repository.NewPostgresProfileRepository(pool, logger)
+			},
+			func(cfg *config.Config) service.UserServiceClient {
+				return client.NewUserServiceClient(cfg.UserServiceURL)
 			},
 			service.NewProfileService,
 			func(service *service.ProfileService, logger *slog.Logger, cfg *config.Config) *handler.Handler {
