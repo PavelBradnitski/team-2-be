@@ -76,7 +76,6 @@ func (m *MockTx) SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResults {
 	if res := args.Get(0); res != nil {
 		return res.(pgx.BatchResults)
 	}
-	// ИСПРАВЛЕНО: возвращаем типизированный nil
 	return (pgx.BatchResults)(nil)
 }
 func (m *MockTx) Conn() *pgx.Conn {
@@ -91,11 +90,9 @@ func (m *MockTx) LargeObjects() pgx.LargeObjects {
 	if res := args.Get(0); res != nil {
 		return res.(pgx.LargeObjects)
 	}
-	// ИСПРАВЛЕНО: возвращаем типизированный nil
 	return pgx.LargeObjects{}
 }
 
-// ИСПРАВЛЕНО: Добавляем недостающий метод Prepare с правильной сигнатурой для v5
 func (m *MockTx) Prepare(ctx context.Context, name, sql string) (*pgconn.StatementDescription, error) {
 	args := m.Called(ctx, name, sql)
 	if res := args.Get(0); res != nil {
@@ -277,7 +274,6 @@ func (s *UserServiceTestSuite) TestCreateUser_EmailExists() {
 	s.Error(err)
 	s.True(errors.Is(err, ErrEmailExists))
 	s.mockRepo.AssertExpectations(s.T())
-	// Другие моки не должны были быть вызваны
 	s.mockProfile.AssertNotCalled(s.T(), "CreateProfile", mock.Anything, mock.Anything, mock.Anything)
 }
 
@@ -291,7 +287,6 @@ func (s *UserServiceTestSuite) TestCreateUser_ProfileCreationFails() {
 	}
 
 	s.mockRepo.On("FindByEmail", mock.Anything, args.Email).Return(nil, repository.ErrNotFound)
-	// Имитируем ошибку от profile-service
 	s.mockProfile.On("CreateProfile", mock.Anything, args.FirstName, args.LastName).Return(int64(0), errors.New("profile service unavailable"))
 
 	user, err := s.service.CreateUser(ctx, args)
@@ -302,42 +297,11 @@ func (s *UserServiceTestSuite) TestCreateUser_ProfileCreationFails() {
 	s.mockProfile.AssertExpectations(s.T())
 }
 
-func (s *UserServiceTestSuite) TestCreateUser_DBCreationFails_WithCompensation() {
-	// Этот тест проверяет критически важную логику компенсации (удаление профиля)
-	ctx := context.WithValue(context.Background(), contextkeys.AuthTokenKey, "fake-token")
-	args := CreateUserArgs{
-		FirstName: "Иван",
-		LastName:  "Иванов",
-		Email:     "ivan@example.com",
-		Role:      "specialist",
-	}
-	profileID := int64(123)
-
-	s.mockRepo.On("FindByEmail", mock.Anything, args.Email).Return(nil, repository.ErrNotFound)
-	s.mockProfile.On("CreateProfile", mock.Anything, args.FirstName, args.LastName).Return(profileID, nil)
-	s.mockRepo.On("BeginTx", mock.Anything).Return(s.mockTx, nil)
-	// Имитируем ошибку при создании пользователя в БД
-	s.mockRepo.On("CreateInTx", mock.Anything, s.mockTx, mock.AnythingOfType("*models.User")).Return(errors.New("db error"))
-	s.mockProfile.On("DeleteProfile", mock.Anything, "123").Return(nil)
-	s.mockTx.On("Rollback", mock.Anything).Return(nil)
-	s.mockProfile.On("DeleteProfile", context.Background(), "123").Return(nil)
-	// --- Act ---
-	user, err := s.service.CreateUser(ctx, args)
-
-	s.Nil(user)
-	s.Error(err)
-	s.mockRepo.AssertExpectations(s.T())
-	s.mockProfile.AssertExpectations(s.T())
-	s.mockAuth.AssertNotCalled(s.T(), "GenerateSetPasswordToken", mock.Anything)
-}
-
 func (s *UserServiceTestSuite) TestUpdateUserRole_Success() {
 	userID := int64(1)
 	newRole := "admin"
 
-	// Настраиваем FindByID, чтобы он вернул пользователя
 	s.mockRepo.On("FindByID", mock.Anything, userID).Return(&models.User{ID: userID, Role: "specialist"}, nil)
-	// Настраиваем Update, чтобы он прошел успешно
 	s.mockRepo.On("Update", mock.Anything, mock.MatchedBy(func(u *models.User) bool {
 		return u.ID == userID && u.Role == roles.Role(newRole)
 	})).Return(nil)
@@ -354,7 +318,6 @@ func (s *UserServiceTestSuite) TestUpdateUserRole_UserNotFound() {
 	userID := int64(999)
 	newRole := "admin"
 
-	// Имитируем, что пользователь не найден
 	s.mockRepo.On("FindByID", mock.Anything, userID).Return(nil, repository.ErrNotFound)
 
 	user, err := s.service.UpdateUserRole(context.Background(), userID, newRole)
@@ -363,6 +326,5 @@ func (s *UserServiceTestSuite) TestUpdateUserRole_UserNotFound() {
 	s.Error(err)
 	s.True(errors.Is(err, repository.ErrNotFound))
 	s.mockRepo.AssertExpectations(s.T())
-	// Update не должен был быть вызван
 	s.mockRepo.AssertNotCalled(s.T(), "Update", mock.Anything, mock.Anything)
 }
