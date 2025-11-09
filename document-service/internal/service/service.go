@@ -32,6 +32,18 @@ type ListDocumentsResult struct {
 	HasMore    bool
 }
 
+// DocumentServicer определяет контракт для сервиса документов.
+type DocumentServicer interface {
+	CreateDocument(ctx context.Context, input dto.CreateDocumentInput, authorID int64, filename string, file io.Reader) (int64, error)
+	GetDocumentDetails(ctx context.Context, docID int64, userID int64) (*dto.DocumentResponse, error)
+	ListDocuments(ctx context.Context, params dto.ListDocumentsParams, userID int64, userRole string) (*ListDocumentsResult, error)
+	UpdateDocument(ctx context.Context, id int64, userID int64, userRole string, input dto.UpdateDocumentInput) error
+	PatchDocument(ctx context.Context, id int64, userID int64, userRole string, input dto.PatchDocumentInput) error
+	DeleteDocument(ctx context.Context, id int64, userID int64, userRole string) error
+}
+
+var _ DocumentServicer = (*DocumentService)(nil)
+
 // DocumentService определяет методы бизнес-логики для работы с документами.
 type DocumentService struct {
 	repo              repository.DocumentRepository
