@@ -38,11 +38,12 @@ type PatchDocumentInput struct {
 
 // DocumentComment определяет структуру комментария для ответа фронтенду.
 type DocumentComment struct {
-	ID         int64  `json:"id"`
-	AuthorID   int64  `json:"authorId"`
-	AuthorName string `json:"authorName"`
-	Text       string `json:"text"`
-	CreatedAt  string `json:"createdAt"`
+	ID              int64  `json:"id"`
+	AuthorID        int64  `json:"authorId"`
+	AuthorName      string `json:"authorName"`
+	AuthorAvatarURL string `json:"authorAvatarUrl"`
+	Text            string `json:"text"`
+	CreatedAt       string `json:"createdAt"`
 }
 
 // DocumentResponse - это DTO, которое мы будем отправлять фронтенду.
@@ -51,6 +52,7 @@ type DocumentResponse struct {
 	Title               string            `json:"title"`
 	AuthorID            int64             `json:"authorId"`
 	AuthorName          string            `json:"authorName"`
+	AuthorAvatarURL     string            `json:"authorAvatarUrl"`
 	CreatedAt           string            `json:"createdAt"`
 	CategoryID          int64             `json:"categoryId"`
 	CategoryName        string            `json:"categoryName"`
@@ -72,6 +74,7 @@ type DocumentListItemResponse struct {
 	Title               string      `json:"title"`
 	AuthorID            int64       `json:"authorId"`
 	AuthorName          string      `json:"authorName"`
+	AuthorAvatarURL     string      `json:"authorAvatarUrl"`
 	CreatedAt           string      `json:"createdAt"`
 	CategoryID          int64       `json:"categoryId" binding:"required" example:"1"`
 	CategoryName        string      `json:"categoryName" binding:"required" example:"Отчеты"`

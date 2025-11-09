@@ -444,24 +444,35 @@ func (s *DocumentService) mapDocumentToResponse(doc *models.Document, interactio
 		if commentAuthorName == "" {
 			commentAuthorName = "Anonymous"
 		}
-
+		var commentAuthorAvatarURL string
+		if comment.Author.AvatarURL != "" {
+			commentAuthorAvatarURL = comment.Author.AvatarURL
+		}
 		commentsList[i] = dto.DocumentComment{
-			ID:         comment.ID,
-			AuthorID:   comment.Author.ID,
-			AuthorName: commentAuthorName,
-			Text:       comment.Text,
-			CreatedAt:  comment.CreatedAt.Format(time.RFC3339),
+			ID:              comment.ID,
+			AuthorID:        comment.Author.ID,
+			AuthorName:      commentAuthorName,
+			AuthorAvatarURL: commentAuthorAvatarURL,
+			Text:            comment.Text,
+			CreatedAt:       comment.CreatedAt.Format(time.RFC3339),
 		}
 	}
-	authorName := strings.TrimSpace(fmt.Sprintf("%s %s", authors[doc.AuthorID].FirstName, authors[doc.AuthorID].LastName))
+	// --- Логика для автора документа ---
+	authorInfo := authors[doc.AuthorID]
+	authorName := strings.TrimSpace(fmt.Sprintf("%s %s", authorInfo.FirstName, authorInfo.LastName))
 	if authorName == "" {
 		authorName = "Unknown User"
+	}
+	var authorAvatarURL string
+	if authorInfo.AvatarURL != nil {
+		authorAvatarURL = *authorInfo.AvatarURL
 	}
 	return &dto.DocumentResponse{
 		ID:                  doc.ID,
 		Title:               doc.Title,
 		AuthorID:            doc.AuthorID,
 		AuthorName:          authorName,
+		AuthorAvatarURL:     authorAvatarURL,
 		CreatedAt:           doc.CreatedAt.Format(time.RFC3339),
 		CategoryID:          doc.CategoryID,
 		CategoryName:        categoryName,
@@ -504,6 +515,11 @@ func (s *DocumentService) mapDocsToResponseList(docs []models.Document, interact
 		if authorName == "" {
 			authorName = "Unknown User"
 		}
+		var authorAvatarURL string
+		// Безопасно извлекаем URL, если он не null
+		if authorInfo.AvatarURL != nil {
+			authorAvatarURL = *authorInfo.AvatarURL
+		}
 		categoryInfo := categories[doc.CategoryID]
 		categoryName := "Unknown Category"
 		if categoryInfo.Name != "" {
@@ -516,10 +532,17 @@ func (s *DocumentService) mapDocsToResponseList(docs []models.Document, interact
 			visibleTo = doc.VisibleTo
 		}
 		response[i] = dto.DocumentListItemResponse{
-			ID: doc.ID, Title: doc.Title, AuthorID: doc.AuthorID, AuthorName: authorName,
-			CreatedAt: doc.CreatedAt.Format(time.RFC3339), CategoryID: doc.CategoryID,
-			CategoryName: categoryName,
-			VisibleTo:    visibleTo, Likes: interactionData.Likes, Comments: len(interactionData.Comments),
+			ID:                  doc.ID,
+			Title:               doc.Title,
+			AuthorID:            doc.AuthorID,
+			AuthorName:          authorName,
+			AuthorAvatarURL:     authorAvatarURL,
+			CreatedAt:           doc.CreatedAt.Format(time.RFC3339),
+			CategoryID:          doc.CategoryID,
+			CategoryName:        categoryName,
+			VisibleTo:           visibleTo,
+			Likes:               interactionData.Likes,
+			Comments:            len(interactionData.Comments),
 			ViewedByCurrentUser: interactionData.IsViewedByCurrentUser,
 		}
 	}
