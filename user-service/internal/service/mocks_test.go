@@ -50,3 +50,15 @@ func (m *MockUserRepository) FindByID(ctx context.Context, id int64) (*models.Us
 	}
 	return nil, args.Error(1)
 }
+
+func (m *MockUserRepository) FindProfileIDsByUserIDs(ctx context.Context, userIDs []int64) (map[int64]int64, error) {
+	args := m.Called(ctx, userIDs)
+
+	var resultMap map[int64]int64
+
+	if ret := args.Get(0); ret != nil {
+		resultMap = ret.(map[int64]int64)
+	}
+
+	return resultMap, args.Error(1)
+}

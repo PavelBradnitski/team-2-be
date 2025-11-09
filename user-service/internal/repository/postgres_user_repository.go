@@ -223,6 +223,46 @@ func (r *PostgresUserRepository) FindByID(ctx context.Context, id int64) (*model
 	return &user, nil
 }
 
+// FindProfileIDsByUserIDs принимает слайс ID пользователей и возвращает мапу [userID -> profileID].
+func (r *PostgresUserRepository) FindProfileIDsByUserIDs(ctx context.Context, userIDs []int64) (map[int64]int64, error) {
+	if len(userIDs) == 0 {
+		return make(map[int64]int64), nil
+	}
+
+	query := "SELECT id, profile_id FROM users WHERE id = ANY($1)"
+
+	r.log.Debug("Выполнение запроса на получение profile_id по user_id", slog.String("sql", query), slog.Any("user_ids", userIDs))
+
+	rows, err := r.db.Query(ctx, query, userIDs)
+	if err != nil {
+		r.log.Error(
+			"Ошибка выполнения запроса на получение profile_id",
+			slog.String("sql", query),
+			slog.Any("user_ids", userIDs),
+			slog.Any("error", err),
+		)
+		return nil, fmt.Errorf("не удалось выполнить запрос: %w", err)
+	}
+	defer rows.Close()
+
+	results := make(map[int64]int64)
+	for rows.Next() {
+		var userID, profileID int64
+		if err := rows.Scan(&userID, &profileID); err != nil {
+			r.log.Error("Ошибка сканирования строки при получении profile_id", slog.Any("error", err))
+			return nil, fmt.Errorf("не удалось просканировать строку: %w", err)
+		}
+		results[userID] = profileID
+	}
+
+	if err = rows.Err(); err != nil {
+		r.log.Error("Ошибка при итерации по результатам получения profile_id", slog.Any("error", err))
+		return nil, fmt.Errorf("ошибка при итерации: %w", err)
+	}
+
+	return results, nil
+}
+
 // Update обновляет данные пользователя в базе данных.
 func (r *PostgresUserRepository) Update(ctx context.Context, user *models.User) error {
 	sql := `

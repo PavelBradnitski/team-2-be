@@ -216,6 +216,51 @@ func (h *UserHandler) GetUserByID(c *gin.Context) {
 	c.JSON(http.StatusOK, response)
 }
 
+// BatchGetProfileIDs godoc
+// @Summary Получить ID профилей для списка ID пользователей
+// @Description Принимает список ID пользователей и возвращает мапу [userID -> profileID].
+// @Tags users
+// @Accept  json
+// @Produce  json
+// @Param   request body handler.BatchGetProfilesRequest true "Список ID пользователей"
+// @Success 200 {object} handler.BatchGetProfilesResponse "Мапа с ID профилей"
+// @Failure 400 {object} object{error=string} "Некорректные входные данные"
+// @Failure 500 {object} object{error=string} "Внутренняя ошибка сервера"
+// @Security ApiKeyAuth
+// @Router /users/batch-get-profiles [post]
+func (h *UserHandler) BatchGetProfileIDs(c *gin.Context) {
+	var req BatchGetProfilesRequest
+
+	// 1. Парсим и валидируем тело JSON-запроса
+	if err := c.ShouldBindJSON(&req); err != nil {
+		h.log.Warn("Ошибка парсинга JSON в BatchGetProfileIDs", slog.Any("error", err))
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Некорректные входные данные", "details": err.Error()})
+		return
+	}
+
+	if len(req.UserIDs) == 0 {
+		c.JSON(http.StatusOK, BatchGetProfilesResponse{
+			Profiles: make(map[string]int64),
+		})
+		return
+	}
+
+	profileIDMap, err := h.userService.GetProfileIDsForUsers(c.Request.Context(), req.UserIDs)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера"})
+		return
+	}
+
+	responseMap := make(map[string]int64, len(profileIDMap))
+	for userID, profileID := range profileIDMap {
+		responseMap[strconv.FormatInt(userID, 10)] = profileID
+	}
+
+	c.JSON(http.StatusOK, BatchGetProfilesResponse{
+		Profiles: responseMap,
+	})
+}
+
 // UpdateUserRole godoc
 // @Summary Изменить роль пользователя
 // @Description Изменяет роль указанного пользователя. Доступно только администраторам.

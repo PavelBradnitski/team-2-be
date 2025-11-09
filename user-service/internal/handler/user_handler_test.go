@@ -23,10 +23,11 @@ import (
 
 // mockUserService - это "мок" для UserService
 type mockUserService struct {
-	CreateUserFunc     func(ctx context.Context, args service.CreateUserArgs) (*models.User, error)
-	ListUsersFunc      func(ctx context.Context, filter repository.UserFilter) (*service.ListUsersResult, error)
-	GetUserByIDFunc    func(ctx context.Context, userID int64) (*models.User, error)
-	UpdateUserRoleFunc func(ctx context.Context, userID int64, newRole string) (*models.User, error)
+	CreateUserFunc              func(ctx context.Context, args service.CreateUserArgs) (*models.User, error)
+	ListUsersFunc               func(ctx context.Context, filter repository.UserFilter) (*service.ListUsersResult, error)
+	GetUserByIDFunc             func(ctx context.Context, userID int64) (*models.User, error)
+	UpdateUserRoleFunc          func(ctx context.Context, userID int64, newRole string) (*models.User, error)
+	FindProfileIDsByUserIDsFunc func(ctx context.Context, userIDs []int64) (map[int64]int64, error)
 }
 
 // Реализуем интерфейсы, который ожидает хендлер
@@ -41,6 +42,10 @@ func (m *mockUserService) GetUserByID(ctx context.Context, userID int64) (*model
 }
 func (m *mockUserService) UpdateUserRole(ctx context.Context, userID int64, newRole string) (*models.User, error) {
 	return m.UpdateUserRoleFunc(ctx, userID, newRole)
+}
+
+func (m *mockUserService) GetProfileIDsForUsers(ctx context.Context, userIDs []int64) (map[int64]int64, error) {
+	return m.FindProfileIDsByUserIDsFunc(ctx, userIDs)
 }
 
 // setupTestRouter создает тестовый Gin-роутер с нашим хендлером

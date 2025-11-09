@@ -35,3 +35,11 @@ type ListUsersResponse struct {
 	NextCursor int64          `json:"next_cursor"` // ID последнего элемента, или 0 если это конец
 	HasMore    bool           `json:"has_more"`
 }
+
+type BatchGetProfilesRequest struct {
+	UserIDs []int64 `json:"user_ids" binding:"required"`
+}
+
+type BatchGetProfilesResponse struct {
+	Profiles map[string]int64 `json:"profiles"`
+}
