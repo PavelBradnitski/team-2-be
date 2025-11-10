@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mime"
 	"mime/multipart"
 	"path/filepath"
 	"time"
@@ -57,7 +58,13 @@ func (s *fileServiceImpl) UploadFile(ctx context.Context, fileHeader *multipart.
 		return nil, fmt.Errorf("файл слишком большой (макс. %d MB)", maxFileSize/1024/1024)
 	}
 
-	contentType := fileHeader.Header.Get("Content-Type")
+	contentType := mime.TypeByExtension(filepath.Ext(fileHeader.Filename))
+	if contentType == "" {
+		// Если тип не определен, ставим универсальный двоичный тип
+		contentType = "application/octet-stream"
+	}
+
+	// 2. Теперь делаем валидацию на основе надежных данных.
 	if contentType != allowedMIME {
 		return nil, fmt.Errorf("недопустимый тип файла: %s (разрешен только %s)", contentType, allowedMIME)
 	}
