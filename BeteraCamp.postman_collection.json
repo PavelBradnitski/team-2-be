@@ -1,0 +1,1220 @@
+{
+	"info": {
+		"_postman_id": "834a7540-c9cf-458b-9327-2ec40be846a6",
+		"name": "BeteraCamp",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "49374912",
+		"_collection_link": "https://houhliancev-8593002.postman.co/workspace/Fabbis-PP's-Workspace~57992f0b-f829-4d35-8b51-cf11fbecdd9a/collection/49374912-834a7540-c9cf-458b-9327-2ec40be846a6?action=share&source=collection_link&creator=49374912"
+	},
+	"item": [
+		{
+			"name": "Auth",
+			"item": [
+				{
+					"name": "Login Spec",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"pavel.pavlov@example.com\",\n    \"password\": \"MyStrongPassword123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8080/api/v1/auth/login",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8080",
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"login"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Login Admin",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"admin@example.com\",\n    \"password\": \"MyStrongPassword123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8080/api/v1/auth/login",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8080",
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"login"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Add User",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyNzY0NTM2LCJpYXQiOjE3NjI1MDUzMzZ9.qZphGf93oU65_WECBX8YXvHKba3tQeQ6hm5SEIqT1To",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"first_name\": \"Павел\",\n    \"last_name\": \"Павловfв\",\n    \"email\": \"pavel3.pavlov@example.com\",\n    \"role\": \"specialist\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8080/api/v1/users",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8080",
+							"path": [
+								"api",
+								"v1",
+								"users"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Filter Users",
+					"protocolProfileBehavior": {
+						"disableBodyPruning": true
+					},
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyNzY0NTM2LCJpYXQiOjE3NjI1MDUzMzZ9.qZphGf93oU65_WECBX8YXvHKba3tQeQ6hm5SEIqT1To"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8080/api/v1/users?search=авел",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8080",
+							"path": [
+								"api",
+								"v1",
+								"users"
+							],
+							"query": [
+								{
+									"key": "limit",
+									"value": "2",
+									"disabled": true
+								},
+								{
+									"key": "cursor",
+									"value": "1",
+									"disabled": true
+								},
+								{
+									"key": "search",
+									"value": "авел"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Role",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyNDQ2MTQ4LCJpYXQiOjE3NjIxODY5NDh9.4qQZObmotGt1F1vWzHG7dGEFoEyyxXzBN72zqO1_FMM",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"role\": \"admin\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8080/api/v1/users/2/role",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8080",
+							"path": [
+								"api",
+								"v1",
+								"users",
+								"2",
+								"role"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Set Password",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjozLCJzdWIiOiJzZXRfcGFzc3dvcmQiLCJleHAiOjE3NjI2MDQxNzQsImlhdCI6MTc2MjUxNzc3NH0.Zn0X1MPnItFoo1-H-0iudwY-KRn8dly4oYmWDszc43I\",\n    \"password\": \"MyStrongPassword123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8080/api/v1/auth/set-password",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8080",
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"set-password"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get By ID",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoyLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsic3BlY2lhbGlzdCJdLCJleHAiOjE3NjI3NjUwNjEsImlhdCI6MTc2MjUwNTg2MX0.-rDEv_V3BHa-RwUmkrMEPn-Nf1y73UYAVLzFOE789DY"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8080/api/v1/users/2",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8080",
+							"path": [
+								"api",
+								"v1",
+								"users",
+								"2"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "File",
+			"item": [
+				{
+					"name": "Get File",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyNDQ2MTQ4LCJpYXQiOjE3NjIxODY5NDh9.4qQZObmotGt1F1vWzHG7dGEFoEyyxXzBN72zqO1_FMM",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8081/api/v1/files/8af9492b-a5cd-4480-b722-4ae03731b12e",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8081",
+							"path": [
+								"api",
+								"v1",
+								"files",
+								"8af9492b-a5cd-4480-b722-4ae03731b12e"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Add File",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyNDQ2MTQ4LCJpYXQiOjE3NjIxODY5NDh9.4qQZObmotGt1F1vWzHG7dGEFoEyyxXzBN72zqO1_FMM",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": "/C:/Users/lenovo/Desktop/cv/Бродницкий Павел Михайлович.pdf"
+								}
+							]
+						},
+						"url": {
+							"raw": "http://localhost:8081/api/v1/files",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8081",
+							"path": [
+								"api",
+								"v1",
+								"files"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete File",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyNDQ2MTQ4LCJpYXQiOjE3NjIxODY5NDh9.4qQZObmotGt1F1vWzHG7dGEFoEyyxXzBN72zqO1_FMM",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8081/api/v1/files/8af9492b-a5cd-4480-b722-4ae03731b12e",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8081",
+							"path": [
+								"api",
+								"v1",
+								"files",
+								"8af9492b-a5cd-4480-b722-4ae03731b12e"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "document",
+			"item": [
+				{
+					"name": "Update Visibility",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYxOTMzNDg3LCJpYXQiOjE3NjE2NzQyODd9.i97fcBUmyxJWFLbH8gPht5_iel7N3Ha71QGufLlfovQ",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"visible_to\": [\"admin\", \"hr\"]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8082/api/documents/201",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"api",
+								"documents",
+								"201"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Title",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYxOTMzNDg3LCJpYXQiOjE3NjE2NzQyODd9.i97fcBUmyxJWFLbH8gPht5_iel7N3Ha71QGufLlfovQ",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"title\": \"Новое название документа\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8082/api/documents/3",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"api",
+								"documents",
+								"3"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Document",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoyLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsi0KHQv9C10YbQuNCw0LvQuNGB0YIiXSwiZXhwIjoxNzYxMDM5NjAyLCJpYXQiOjE3NjA3ODA0MDJ9.S-wQ9-ExHKU35vS2Qp5WM9ACCi81tq07PV6JtKPlNG4",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8082/api/documents/6",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"api",
+								"documents",
+								"6"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Document",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyODczOTg2LCJpYXQiOjE3NjI2MTQ3ODZ9.zvy3C0QPcq9n8z0tp2ZGJipEIvLDaOvCtbJuqYTbc0U"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": "/C:/Users/lenovo/Desktop/cv/Бродницкий Павел Михайлович.pdf"
+								},
+								{
+									"key": "data",
+									"value": "{\"title\":\"Тестовый документ с файлом\", \"categoryId\":3, \"visible_to\":[\"admin\",\"hr\"]}",
+									"type": "text"
+								}
+							]
+						},
+						"url": {
+							"raw": "http://localhost:8082/api/v1/documents",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8082",
+							"path": [
+								"api",
+								"v1",
+								"documents"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get All",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjo0LCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsic3BlY2lhbGlzdCJdLCJleHAiOjE3NjExMzk4MjcsImlhdCI6MTc2MDg4MDYyN30.lNsZclxZPEl4GkqGrOC9O0IH0y-SYR4lUNfYzvS2K1k"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8083/api/documents/101/read_by",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"api",
+								"documents",
+								"101",
+								"read_by"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1",
+									"disabled": true
+								},
+								{
+									"key": "limit",
+									"value": "5",
+									"disabled": true
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get By ID",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:8083/internal/interactions/data?doc_ids=201,202&current_user_id=1",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"internal",
+								"interactions",
+								"data"
+							],
+							"query": [
+								{
+									"key": "doc_ids",
+									"value": "201,202"
+								},
+								{
+									"key": "current_user_id",
+									"value": "1"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "interaction",
+			"item": [
+				{
+					"name": "Like Document",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjo0LCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsic3BlY2lhbGlzdCJdLCJleHAiOjE3NjExMjc4NDYsImlhdCI6MTc2MDg2ODY0Nn0.2-bvWeRZKBKR1T1uo2oPq-BZG8xdlvUmU001TmVb8is",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8083/api/documents/105/like",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"api",
+								"documents",
+								"105",
+								"like"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Interaction Stats",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjo0LCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsic3BlY2lhbGlzdCJdLCJleHAiOjE3NjExMjc4NDYsImlhdCI6MTc2MDg2ODY0Nn0.2-bvWeRZKBKR1T1uo2oPq-BZG8xdlvUmU001TmVb8is",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8083/internal/interactions/counts?doc_ids=2,3",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"internal",
+								"interactions",
+								"counts"
+							],
+							"query": [
+								{
+									"key": "doc_ids",
+									"value": "2,3"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Read Document",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYxOTMzNDg3LCJpYXQiOjE3NjE2NzQyODd9.i97fcBUmyxJWFLbH8gPht5_iel7N3Ha71QGufLlfovQ"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8083/api/documents/120/read",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"api",
+								"documents",
+								"120",
+								"read"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Add Comment",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyMjQ5ODU4LCJpYXQiOjE3NjE5OTA2NTh9.F7n3KEBhMnTsJvjbY81XcT7cVUODa9ZoXTNZ2hYyTyo"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"text\": \"Комментарий номер 2 от юзера 1\"}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8083/api/documents/2/comments",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"api",
+								"documents",
+								"2",
+								"comments"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "All Comments",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyMjQ5ODU4LCJpYXQiOjE3NjE5OTA2NTh9.F7n3KEBhMnTsJvjbY81XcT7cVUODa9ZoXTNZ2hYyTyo",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8083/api/documents/2/comments",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"api",
+								"documents",
+								"2",
+								"comments"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Read_By All",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyMzM2MDg3LCJpYXQiOjE3NjIwNzY4ODd9.SmCB4xgUgGJtIV7MDLYKVLvGJNeHedv5PdrZBX3laH8",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8083/api/documents/2/read_by",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"api",
+								"documents",
+								"2",
+								"read_by"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Interaction Status",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyMzM2MDg3LCJpYXQiOjE3NjIwNzY4ODd9.SmCB4xgUgGJtIV7MDLYKVLvGJNeHedv5PdrZBX3laH8",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8083/internal/interactions/data?doc_ids=2,3&current_user_id=1",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8083",
+							"path": [
+								"internal",
+								"interactions",
+								"data"
+							],
+							"query": [
+								{
+									"key": "doc_ids",
+									"value": "2,3"
+								},
+								{
+									"key": "current_user_id",
+									"value": "1"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Categories",
+			"item": [
+				{
+					"name": "Create Category",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyMjQ5ODU4LCJpYXQiOjE3NjE5OTA2NTh9.F7n3KEBhMnTsJvjbY81XcT7cVUODa9ZoXTNZ2hYyTyo",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"name\": \"Инструкции\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8085/api/v1/categories",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8085",
+							"path": [
+								"api",
+								"v1",
+								"categories"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get All",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:8085/api/v1/categories/",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8085",
+							"path": [
+								"api",
+								"v1",
+								"categories",
+								""
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get By ID",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyMjQ5ODU4LCJpYXQiOjE3NjE5OTA2NTh9.F7n3KEBhMnTsJvjbY81XcT7cVUODa9ZoXTNZ2hYyTyo"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8085/api/v1/categories?ids=1,2",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8085",
+							"path": [
+								"api",
+								"v1",
+								"categories"
+							],
+							"query": [
+								{
+									"key": "ids",
+									"value": "1,2"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Profile",
+			"item": [
+				{
+					"name": "GetById",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyNjIxMzM5LCJpYXQiOjE3NjIzNjIxMzl9.bE0Pb0AhgH_GNZL7Lw_dETTlUEnkRYwSXuijDvxk-uI",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8084/api/v1/profile/1",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8084",
+							"path": [
+								"api",
+								"v1",
+								"profile",
+								"1"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Profile",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyNDUzNDQzLCJpYXQiOjE3NjIxOTQyNDN9.WxRyqQTrI5AdLu-pNnvOysVeEvicwXByfDv7mkOdj78",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"firstName\": \"pavel\",\r\n    \"lastName\":\"bradnitski\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8084/api/v1/profile/",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8084",
+							"path": [
+								"api",
+								"v1",
+								"profile",
+								""
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Profile",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyMzYxMDEyLCJpYXQiOjE3NjIxMDE4MTJ9.yqhbPVVfQpGIor1GIAm7gpeIK97ESS4rPyw7TfMvO7k",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"firstName\": \"admin1\",\r\n    \"lastName\":\"admin\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8084/api/v1/profile/1",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8084",
+							"path": [
+								"api",
+								"v1",
+								"profile",
+								"1"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Avatar",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyMzYxMDEyLCJpYXQiOjE3NjIxMDE4MTJ9.yqhbPVVfQpGIor1GIAm7gpeIK97ESS4rPyw7TfMvO7k",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "http://localhost:8084/api/v1/profile/1/photo",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8084",
+							"path": [
+								"api",
+								"v1",
+								"profile",
+								"1",
+								"photo"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Upload Avatar",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyMzYxMDEyLCJpYXQiOjE3NjIxMDE4MTJ9.yqhbPVVfQpGIor1GIAm7gpeIK97ESS4rPyw7TfMvO7k",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "avatar",
+									"type": "file",
+									"src": "/C:/Users/lenovo/Desktop/cv/Untitled design.png"
+								}
+							]
+						},
+						"url": {
+							"raw": "http://localhost:8084/api/v1/profile/1/photo",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8084",
+							"path": [
+								"api",
+								"v1",
+								"profile",
+								"1",
+								"photo"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get All",
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoxLCJzdWIiOiJhY2Nlc3NfdG9rZW4iLCJhdWQiOlsiYWRtaW4iXSwiZXhwIjoxNzYyNzY0NTM2LCJpYXQiOjE3NjI1MDUzMzZ9.qZphGf93oU65_WECBX8YXvHKba3tQeQ6hm5SEIqT1To",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "\r\n    {\r\n        \"userIds\": [\"1\",\"2\",\"3\"]\r\n    }",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "http://localhost:8084/api/v1/profiles/batch-get",
+							"protocol": "http",
+							"host": [
+								"localhost"
+							],
+							"port": "8084",
+							"path": [
+								"api",
+								"v1",
+								"profiles",
+								"batch-get"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	]
+}

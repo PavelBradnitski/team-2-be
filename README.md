@@ -28,15 +28,18 @@
 
 ### Сервисы
 
-| Сервис              | Порт    | Технологии                     | Описание                                       |
-|---------------------|---------|--------------------------------|------------------------------------------------|
-| API Gateway         | :8080   | Go, Reverse Proxy              | Единая точка входа, аутентификация, маршрутизация |
-| User Service        | :8081   | Go, PostgreSQL, JWT            | Аутентификация, управление пользователями и ролями |
-| Profile Service     | :8084   | Go, PostgreSQL, MinIO          | Управление профилями и аватарами пользователей |
-| Category Service    | :8085   | Go, PostgreSQL                 | Управление категориями документов             |
-| Document Service    | :8082   | Go, PostgreSQL                 | Основной агрегатор документов, оркестрация данных |
-| File Storage Service| :8083   | Go, PostgreSQL, MinIO          | Хранение и управление файлами документов (PDF) |
-| Interaction Service | :8086   | Go, PostgreSQL                 | Лайки, комментарии, отметки о прочтении       |
+
+Сервис	               Порт	      Технологии	            Описание
+API Gateway	            :8000	      Go, Reverse Proxy	      Единая точка входа, аутентификация, маршрутизация
+User Service	         :8080	      Go, PostgreSQL, JWT	   Аутентификация, управление пользователями и ролями
+Document Service	      :8082	      Go, PostgreSQL	         Основной агрегатор документов, оркестрация данных
+File Storage Service	   :8081	      Go, PostgreSQL, MinIO	Хранение и управление файлами документов (PDF)
+Profile Service	      :8084	      Go, PostgreSQL, MinIO	Управление профилями и аватарами пользователей
+Category Service	      :8085	      Go, PostgreSQL	         Управление категориями документов
+Interaction Service	   :8083	      Go, PostgreSQL	         Лайки, комментарии, отметки о прочтении
+PostgreSQL	            :5433	      PostgreSQL	            Основная база данных
+MinIO	                :9000-9001	   MinIO	                  Хранилище файлов и аватаров
+MailHog	               :8025	      MailHog	               Тестовый SMTP сервер для email уведомлений
 
 ### Детальная структура сервисов
 
@@ -188,14 +191,13 @@ interaction-service/
 
 #### Схема взаимодействий
 ```
-Frontend → API Gateway (:8080)
+Frontend → API Gateway (:8000)
     ↓
 Document Service (:8082) - основной агрегатор
     ↙       ↓       ↘         ↘
 User      Profile   Category  File Storage   Interaction
 Service   Service   Service   Service        Service
-(:8081)   (:8084)   (:8085)   (:8083)        (:8086)
-```
+(:8080)   (:8084)   (:8085)   (:8081)        (:8083)
 
 #### Ключевые интеграции
 
@@ -270,13 +272,13 @@ curl http://localhost:8086/health
 
 Каждый сервис предоставляет интерактивную Swagger документацию:
 
-- API Gateway: http://localhost:8080/swagger/index.html
-- User Service: http://localhost:8081/swagger/index.html
+- API Gateway: http://localhost:8000/swagger/index.html
+- User Service: http://localhost:8080/swagger/index.html
 - Document Service: http://localhost:8082/swagger/index.html
-- File Storage Service: http://localhost:8083/swagger/index.html
+- File Storage Service: http://localhost:8081/swagger/index.html
 - Profile Service: http://localhost:8084/swagger/index.html
 - Category Service: http://localhost:8085/swagger/index.html
-- Interaction Service: http://localhost:8086/swagger/index.html
+- Interaction Service: http://localhost:8083/swagger/index.html
 
 ## Конфигурация
 
@@ -301,13 +303,13 @@ MINIO_SECRET_ACCESS_KEY=minioadmin
 MINIO_USE_SSL=false
 
 # Порты сервисов
-API_GATEWAY_PORT=8080
-USER_SERVICE_PORT=8081
+API_GATEWAY_PORT=8000
+USER_SERVICE_PORT=8080
 DOCUMENT_SERVICE_PORT=8082
-FILE_STORAGE_PORT=8083
+FILE_STORAGE_PORT=8081
 PROFILE_SERVICE_PORT=8084
 CATEGORY_SERVICE_PORT=8085
-INTERACTION_SERVICE_PORT=8086
+INTERACTION_SERVICE_PORT=8083
 ```
 
 ## Разработка
@@ -406,21 +408,6 @@ make migrate-down
 - SQL injection protection
 - File upload validation
 
-## Deployment
-
-### Production окружение
-
-```bash
-# Продакшен сборка
-docker-compose -f docker-compose.prod.yml build
-
-# Запуск в production
-docker-compose -f docker-compose.prod.yml up -d
-
-# Миграции базы данных
-make migrate
-```
-
 ### Environment Configuration
 
 ```env
@@ -484,33 +471,6 @@ curl http://localhost:8080/health
 - Structured logging в JSON формате
 - Уровни логирования: DEBUG, INFO, WARN, ERROR
 - Rotating log files
-
-## CI/CD
-
-### GitLab Pipeline
-
-```yaml
-stages:
-  - test
-  - build
-  - deploy
-
-test:
-  stage: test
-  script:
-    - go test ./...
-    - go vet ./...
-
-build:
-  stage: build
-  script:
-    - docker build -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA .
-
-deploy:
-  stage: deploy
-  script:
-    - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
-    - kubectl set image deployment/app app=$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
 ```
 
 ## Troubleshooting
@@ -541,34 +501,6 @@ deploy:
    http://localhost:9001
    # Логин: minioadmin, Пароль: minioadmin
    ```
-
-## Поддержка
-
-### Полезные команды
-
-```bash
-# Полная пересборка
-make rebuild
-
-# Остановка всех сервисов
-make down
-
-# Просмотр логов конкретного сервиса
-make logs service=user-service
-
-# Запуск миграций
-make migrate
-
-# Очистка (контейнеры, volumes, образы)
-make clean
-```
-
-### Документация
-
-- ТЗ проекта: docs/technical-specification.pdf
-- API Documentation: http://localhost:8080/swagger/index.html
-- Архитектурные решения: docs/architecture-decisions.md
-- Гайд по разработке: docs/development-guide.md
 
 ## Лицензия
 
