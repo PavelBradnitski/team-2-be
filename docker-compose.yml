@@ -1,0 +1,224 @@
+services:
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    ports:
+      - "${GATEWAY_PORT}:${GATEWAY_PORT}" 
+    environment:
+      GATEWAY_PORT: ${GATEWAY_PORT}
+      JWT_SECRET: ${JWT_SECRET}
+      USER_SERVICE_URL: http://user-service:${USER_SERVICE_PORT}
+      PROFILE_SERVICE_URL: http://profile-service:${PROFILE_SERVICE_PORT} 
+      FILE_STORAGE_SERVICE_URL: http://file-storage-service:${FILE_STORAGE_PORT}
+      DOCUMENT_SERVICE_URL: http://document-service:${DOCUMENT_SERVICE_PORT}
+      INTERACTION_SERVICE_URL: http://interaction-service:${INTERACTION_SERVICE_PORT}
+      CATEGORY_SERVICE_URL: http://category-service:${CATEGORY_SERVICE_PORT} 
+      FRONTEND_URL: ${FRONTEND_URL}
+    depends_on:
+      - user-service
+      - file-storage-service
+      - document-service
+      - interaction-service
+      - category-service
+      - profile-service 
+  user-service:
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+    ports:
+      - "${USER_SERVICE_PORT}:${USER_SERVICE_PORT}" 
+    environment:
+      USER_SERVICE_PORT: ${USER_SERVICE_PORT} 
+      # Передаем переменные окружения в наш сервис
+      # Они будут доступны через os.Getenv()
+      DB_HOST: postgres_db # для локального тестирования
+      #DB_HOST: postgresql.ihub-2pmgames.by # для тестирования на реальной БД
+      DB_PORT: ${DB_PORT}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      SMTP_HOST: ${SMTP_HOST} 
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_SENDER: ${SMTP_SENDER}
+      JWT_SECRET: ${JWT_SECRET}
+      FRONTEND_URL: ${FRONTEND_URL}
+      PROFILE_SERVICE_URL: ${PROFILE_SERVICE_URL}
+      ENV: ${ENV_MODE} 
+      ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL}
+      REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL}
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+      profile-service:
+         condition: service_started  
+  profile-service:
+    build:
+      context: ./profile-service
+      dockerfile: Dockerfile
+    ports:
+      - ${PROFILE_SERVICE_PORT}:${PROFILE_SERVICE_PORT}
+    environment:
+      SERVER_PORT: ${PROFILE_SERVICE_PORT}
+      DB_HOST: postgres_db
+      DB_PORT: ${DB_PORT}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      # Настройки для общего MinIO
+      MINIO_ENDPOINT: minio:${MINIO_PORT}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT}
+      MINIO_ACCESS_KEY_ID: ${MINIO_ACCESS_KEY_ID}
+      MINIO_SECRET_ACCESS_KEY: ${MINIO_SECRET_ACCESS_KEY}
+      PROFILE_MINIO_BUCKET_NAME: ${PROFILE_MINIO_BUCKET_NAME}
+      MINIO_USE_SSL: ${MINIO_USE_SSL}
+      JWT_SECRET_KEY: ${JWT_SECRET}
+      DATABASE_URL: "postgres://${DB_USER}:${DB_PASSWORD}@postgres_db:${DB_PORT}/${DB_NAME}?sslmode=disable&x-migrations-table=profile_schema_migrations"
+      ENV: ${ENV_MODE} 
+      USER_SERVICE_URL: http://user-service:${USER_SERVICE_PORT}
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+  file-storage-service:
+    build:
+      context: ./file-storage-service
+      dockerfile: Dockerfile
+    ports:
+      - "${FILE_STORAGE_PORT}:${FILE_STORAGE_PORT}"
+    environment:
+      - FILE_STORAGE_PORT=${FILE_STORAGE_PORT}
+      - ENV=${ENV_MODE} 
+      - JWT_SECRET=${JWT_SECRET}
+      - DB_HOST=postgres_db 
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT}
+      - MINIO_PUBLIC_ENDPOINT=${MINIO_PUBLIC_ENDPOINT}
+      - MINIO_ACCESS_KEY_ID=${MINIO_ACCESS_KEY_ID}
+      - MINIO_SECRET_ACCESS_KEY=${MINIO_SECRET_ACCESS_KEY}
+      - FILE_MINIO_BUCKET_NAME=${FILE_MINIO_BUCKET_NAME}
+      - MINIO_USE_SSL=false
+    depends_on:
+      minio:
+        condition: service_healthy
+      postgres_db:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"    
+
+  document-service:
+    build:
+      context: ./document-service
+      dockerfile: Dockerfile
+    ports:
+      - "${DOCUMENT_SERVICE_PORT}:${DOCUMENT_SERVICE_PORT}"
+    environment:
+      API_PORT: ${DOCUMENT_SERVICE_PORT}
+      JWT_SECRET: ${JWT_SECRET}
+      FILE_STORAGE_SERVICE_URL: ${FILE_STORAGE_SERVICE_URL}
+      USER_SERVICE_URL: ${USER_SERVICE_URL}                   
+      INTERACTION_SERVICE_URL: ${INTERACTION_SERVICE_URL}
+      CATEGORY_SERVICE_URL: ${CATEGORY_SERVICE_URL}
+      PROFILE_SERVICE_URL: ${PROFILE_SERVICE_URL}
+      ENV: ${ENV_MODE} 
+      DB_HOST: postgres_db 
+      DB_PORT: ${DB_PORT}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+    depends_on:
+      postgres_db:
+        condition: service_healthy 
+      user-service:
+        condition: service_started
+      file-storage-service:
+        condition: service_started  
+
+  interaction-service:
+    build:
+      context: ./interaction-service 
+      dockerfile: Dockerfile
+    ports:
+      - "${INTERACTION_SERVICE_PORT}:${INTERACTION_SERVICE_PORT}"
+    environment:
+      INTERACTION_SERVICE_PORT: ${INTERACTION_SERVICE_PORT}
+      JWT_SECRET: ${JWT_SECRET}
+      ENV: ${ENV_MODE} 
+      PROFILE_SERVICE_URL: ${PROFILE_SERVICE_URL}
+      DB_HOST: postgres_db
+      DB_PORT: ${DB_PORT}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+    depends_on:
+      postgres_db:
+        condition: service_healthy
+      user-service: 
+        condition: service_started
+      document-service:
+        condition: service_started
+
+  category-service:
+    build:
+      context: ./category-service
+      dockerfile: Dockerfile
+    ports:
+      - "${CATEGORY_SERVICE_PORT}:${CATEGORY_SERVICE_PORT}"
+    environment:
+      ENV: ${ENV_MODE} 
+      CATEGORY_SERVICE_PORT: ${CATEGORY_SERVICE_PORT}
+      JWT_SECRET: ${JWT_SECRET}
+      DB_HOST: postgres_db 
+      DB_PORT: ${DB_PORT}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+    depends_on:
+      postgres_db:
+        condition: service_healthy    
+  postgres_db:
+    image: postgres:15-alpine 
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "5433:5432" 
+    volumes:
+      - postgres_data:/var/lib/postgresql/data 
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+  minio:
+    image: quay.io/minio/minio:latest
+    ports:
+      - "${MINIO_PORT}:${MINIO_PORT}"
+      - "${MINIO_CONSOLE_PORT}:${MINIO_CONSOLE_PORT}"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY_ID}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_ACCESS_KEY}
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001" 
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+  mailhog:
+    image: mailhog/mailhog
+    container_name: Auth_mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"    
+volumes:
+  postgres_data: {}
+  minio_data: {}
