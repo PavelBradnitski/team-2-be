@@ -8,9 +8,9 @@ import (
 	"net"
 	"time"
 
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/pkg/config"
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/pkg/config"
 )
 
 const (

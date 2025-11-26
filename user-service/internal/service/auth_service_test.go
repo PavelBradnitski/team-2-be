@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/suite"
 	"golang.org/x/crypto/bcrypt"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/config"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/user-service/pkg/config"
 )
 
 // --- СТРУКТУРА ТЕСТОВОГО СЬЮТА ---

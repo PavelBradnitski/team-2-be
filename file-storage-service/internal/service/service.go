@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/dto"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/storage"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/dto"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/storage"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"

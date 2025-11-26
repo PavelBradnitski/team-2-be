@@ -6,10 +6,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/contextkeys"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/service"
 	"github.com/gin-gonic/gin"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/contextkeys"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
 )
 
 // AuthMiddleware создает middleware для проверки JWT аутентификации.

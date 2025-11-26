@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/storage"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/storage"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/pkg/config"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/pkg/config"
 )
 
 var (

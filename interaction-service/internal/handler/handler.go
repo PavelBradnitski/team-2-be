@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/service"
 	"github.com/gin-gonic/gin"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/service"
 )
 
 // ErrorResponse defines the structure for API error responses.

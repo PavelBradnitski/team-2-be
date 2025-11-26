@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/models"
 	"github.com/jackc/pgx/v5"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
 )
 
 // ErrNotFound - стандартная ошибка для случаев, когда запись не найдена в хранилище.

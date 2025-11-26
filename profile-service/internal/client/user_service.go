@@ -8,15 +8,14 @@ import (
 	"net/http"
 	"strconv"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/contextkeys"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/contextkeys"
 )
 
 // UserServiceClient - это клиент для взаимодействия с user-service.
 type UserServiceClient struct {
 	client  *http.Client
-	baseURL string 
+	baseURL string
 }
-
 
 // BatchGetProfilesResponse - структура ответа для batch-get эндпоинта user-service
 type BatchGetProfilesResponse struct {

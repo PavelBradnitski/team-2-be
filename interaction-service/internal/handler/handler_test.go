@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/repository"
+	mock_service "github.com/PavelBradnitski/team-2-be/interaction-service/internal/service/mocks"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/repository"
-	mock_service "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/service/mocks"
 	"go.uber.org/mock/gomock"
 )
 

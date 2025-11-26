@@ -8,15 +8,15 @@ import (
 
 	"log/slog"
 
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/clients"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/handler"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/service"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/pkg/config"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/pkg/logger"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/pkg/migrations"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/pkg/postgres"
 	"github.com/gin-gonic/gin"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/clients"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/handler"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/service"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/pkg/config"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/pkg/logger"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/pkg/migrations"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/pkg/postgres"
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxevent"
 )

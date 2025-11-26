@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/handler"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/handler"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
 )
 
 // mockUserService - это "мок" для UserService

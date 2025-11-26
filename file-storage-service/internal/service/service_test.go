@@ -19,9 +19,9 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/storage"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/storage"
 )
 
 // setupServiceTest создает окружение для теста: моки и экземпляр сервиса.

@@ -3,9 +3,9 @@ package repository
 import (
 	"context"
 
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/models"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/mock"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/models"
 )
 
 // MockFileRepository является мок-реализацией интерфейса FileRepository.

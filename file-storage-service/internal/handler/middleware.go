@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/contextkeys"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/dto"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/contextkeys"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/dto"
 )
 
 func (h *FileHandler) authMiddleware() gin.HandlerFunc {

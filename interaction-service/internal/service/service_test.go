@@ -7,14 +7,14 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/clients"
+	mock_clients "github.com/PavelBradnitski/team-2-be/interaction-service/internal/clients/mocks"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/contextkeys"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/repository"
+	mock_repo "github.com/PavelBradnitski/team-2-be/interaction-service/internal/repository/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/clients"
-	mock_clients "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/clients/mocks"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/contextkeys"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/repository"
-	mock_repo "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/repository/mocks"
 	"go.uber.org/mock/gomock"
 )
 

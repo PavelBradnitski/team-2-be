@@ -5,12 +5,12 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/dto"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/service"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/pkg/config"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/dto"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/service"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/pkg/config"
 )
 
 const (

@@ -3,13 +3,13 @@ package handler
 import (
 	"net/http"
 
+	_ "github.com/PavelBradnitski/team-2-be/user-service/docs"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/service"
+	"github.com/PavelBradnitski/team-2-be/user-service/pkg/config"
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
-	_ "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/docs"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/config"
 )
 
 // SetupRouter настраивает и возвращает экземпляр Gin роутера.

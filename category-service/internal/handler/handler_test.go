@@ -9,16 +9,16 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
- 
+
 	"github.com/gin-gonic/gin"
-	"github.com/stretchr/testify/assert" 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/pkg/config"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/internal/dto" 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/internal/service"
+	"github.com/PavelBradnitski/team-2-be/category-service/internal/dto"
+	"github.com/PavelBradnitski/team-2-be/category-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/category-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/category-service/internal/service"
+	"github.com/PavelBradnitski/team-2-be/category-service/pkg/config"
 )
 
 type mockCategoryService struct {
@@ -27,11 +27,19 @@ type mockCategoryService struct {
 	GetCategoryByIDFunc    func(ctx context.Context, id int64) (*models.Category, error)
 	GetCategoriesByIDsFunc func(ctx context.Context, ids []int64) ([]models.Category, error)
 }
-func (m *mockCategoryService) CreateCategory(ctx context.Context, input dto.CreateCategoryInput, userRole string) (int64, error) { return m.CreateCategoryFunc(ctx, input, userRole) }
-func (m *mockCategoryService) ListCategories(ctx context.Context) ([]models.Category, error) { return m.ListCategoriesFunc(ctx) }
-func (m *mockCategoryService) GetCategoryByID(ctx context.Context, id int64) (*models.Category, error) { return m.GetCategoryByIDFunc(ctx, id) }
-func (m *mockCategoryService) GetCategoriesByIDs(ctx context.Context, ids []int64) ([]models.Category, error) { return m.GetCategoriesByIDsFunc(ctx, ids) }
 
+func (m *mockCategoryService) CreateCategory(ctx context.Context, input dto.CreateCategoryInput, userRole string) (int64, error) {
+	return m.CreateCategoryFunc(ctx, input, userRole)
+}
+func (m *mockCategoryService) ListCategories(ctx context.Context) ([]models.Category, error) {
+	return m.ListCategoriesFunc(ctx)
+}
+func (m *mockCategoryService) GetCategoryByID(ctx context.Context, id int64) (*models.Category, error) {
+	return m.GetCategoryByIDFunc(ctx, id)
+}
+func (m *mockCategoryService) GetCategoriesByIDs(ctx context.Context, ids []int64) ([]models.Category, error) {
+	return m.GetCategoriesByIDsFunc(ctx, ids)
+}
 
 func setupTestHandler(mockService service.ICategoryService) *Handler {
 	return NewHandler(HandlerParams{
@@ -60,19 +68,19 @@ func TestCreateCategory(t *testing.T) {
 
 		body := `{"name": "New Category"}`
 		req, _ := http.NewRequest(http.MethodPost, "/api/v1/categories", strings.NewReader(body))
-		
+
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 		c.Request = req
-		c.Set("userRole", adminRole) 
+		c.Set("userRole", adminRole)
 
 		handler.createCategory(c)
 
 		assert.Equal(t, http.StatusCreated, w.Code)
-		
+
 		var resp dto.CreateResponse
 		err := json.Unmarshal(w.Body.Bytes(), &resp)
-		require.NoError(t, err) 
+		require.NoError(t, err)
 		assert.Equal(t, int64(1), resp.ID)
 	})
 
@@ -90,7 +98,7 @@ func TestCreateCategory(t *testing.T) {
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 		c.Request = req
-		c.Set("userRole", userRole) 
+		c.Set("userRole", userRole)
 
 		handler.createCategory(c)
 
@@ -128,16 +136,16 @@ func TestGetCategoryByID(t *testing.T) {
 		}
 
 		req, _ := http.NewRequest(http.MethodGet, "/api/v1/categories/1", nil)
-		
+
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 		c.Request = req
-		c.Params = gin.Params{gin.Param{Key: "id", Value: "1"}} 
+		c.Params = gin.Params{gin.Param{Key: "id", Value: "1"}}
 
 		handler.getCategoryByID(c)
 
 		assert.Equal(t, http.StatusOK, w.Code)
-		
+
 		var resp models.Category
 		err := json.Unmarshal(w.Body.Bytes(), &resp)
 		require.NoError(t, err)
@@ -150,11 +158,11 @@ func TestGetCategoryByID(t *testing.T) {
 		}
 
 		req, _ := http.NewRequest(http.MethodGet, "/api/v1/categories/999", nil)
-		
+
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 		c.Request = req
-		c.Params = gin.Params{gin.Param{Key: "id", Value: "999"}} 
+		c.Params = gin.Params{gin.Param{Key: "id", Value: "999"}}
 
 		handler.getCategoryByID(c)
 

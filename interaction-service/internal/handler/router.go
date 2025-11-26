@@ -1,10 +1,10 @@
 package handler
 
 import (
+	_ "github.com/PavelBradnitski/team-2-be/interaction-service/docs"
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
-	_ "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/docs"
 )
 
 // NewRouter - это провайдер для Gin.

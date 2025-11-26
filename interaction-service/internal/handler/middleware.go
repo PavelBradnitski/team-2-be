@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/contextkeys"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/contextkeys"
 )
 
 var errAuthHeaderMissing = errors.New("authorization header is missing")

@@ -13,12 +13,12 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/dto"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/profile-service/pkg/config"
 	"github.com/google/uuid"
 	minio "github.com/minio/minio-go/v7"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/dto"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/config"
 )
 
 type ProfileService struct {

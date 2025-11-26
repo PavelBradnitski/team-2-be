@@ -3,10 +3,10 @@ package handler
 import (
 	"log/slog"
 
+	_ "github.com/PavelBradnitski/team-2-be/document-service/docs"
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
-	_ "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/docs"
 )
 
 func NewRouter(h *Handler, logger *slog.Logger) *gin.Engine {

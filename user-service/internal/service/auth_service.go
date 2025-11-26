@@ -12,10 +12,10 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/user-service/pkg/config"
 	"github.com/golang-jwt/jwt/v4"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/config"
 	"go.uber.org/fx"
 	"golang.org/x/crypto/bcrypt"
 )

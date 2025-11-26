@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/contextkeys"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/dto"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/contextkeys"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/dto"
 )
 
 var errAuthHeaderMissing = errors.New("authorization header is missing")

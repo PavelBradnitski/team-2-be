@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"net/smtp"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/config"
+	"github.com/PavelBradnitski/team-2-be/user-service/pkg/config"
 	"go.uber.org/fx"
 )
 

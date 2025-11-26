@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/category-service/internal/models"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"

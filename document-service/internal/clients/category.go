@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/contextkeys"
+	"github.com/PavelBradnitski/team-2-be/document-service/internal/contextkeys"
 )
 
 // CategoryInfo соответствует ответу от category-service.

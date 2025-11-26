@@ -10,11 +10,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/handler"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/handler"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/service"
 )
 
 // mockAuthService - это "мок" для AuthService.

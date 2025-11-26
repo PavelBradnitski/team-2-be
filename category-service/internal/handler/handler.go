@@ -8,16 +8,16 @@ import (
 	"strconv"
 	"strings"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/internal/dto"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/internal/service"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/pkg/config"
+	"github.com/PavelBradnitski/team-2-be/category-service/internal/dto"
+	"github.com/PavelBradnitski/team-2-be/category-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/category-service/internal/service"
+	"github.com/PavelBradnitski/team-2-be/category-service/pkg/config"
 	"go.uber.org/fx"
 
+	_ "github.com/PavelBradnitski/team-2-be/category-service/docs"
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
-	_ "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service/docs"
 )
 
 type HandlerParams struct {

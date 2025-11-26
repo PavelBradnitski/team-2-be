@@ -7,8 +7,8 @@ import (
 	"net/smtp"
 	"testing"
 
+	"github.com/PavelBradnitski/team-2-be/user-service/pkg/config"
 	"github.com/stretchr/testify/suite"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/pkg/config"
 )
 
 type NotificationServiceTestSuite struct {

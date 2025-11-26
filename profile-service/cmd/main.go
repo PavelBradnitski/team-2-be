@@ -13,15 +13,15 @@ import (
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxevent"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/client"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/handler"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/service"
-	pkgminio "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/storage"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/config"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/logger"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/migrations"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/pkg/postgres"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/client"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/handler"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/service"
+	pkgminio "github.com/PavelBradnitski/team-2-be/profile-service/internal/storage"
+	"github.com/PavelBradnitski/team-2-be/profile-service/pkg/config"
+	"github.com/PavelBradnitski/team-2-be/profile-service/pkg/logger"
+	"github.com/PavelBradnitski/team-2-be/profile-service/pkg/migrations"
+	"github.com/PavelBradnitski/team-2-be/profile-service/pkg/postgres"
 )
 
 // @title Profile Service API

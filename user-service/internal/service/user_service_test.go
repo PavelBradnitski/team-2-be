@@ -12,10 +12,10 @@ import (
 	"github.com/stretchr/testify/suite"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/clients"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/contextkeys"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/user-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/clients"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/contextkeys"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/user-service/internal/repository"
 
 	"github.com/jackc/pgx/v5"
 )

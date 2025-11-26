@@ -18,8 +18,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/dto"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/dto"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/repository"
 )
 
 // mockProfileService - это наша поддельная реализация сервиса для тестов.

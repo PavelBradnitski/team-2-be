@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/PavelBradnitski/team-2-be/document-service/internal/clients"
+	"github.com/PavelBradnitski/team-2-be/document-service/internal/dto"
+	"github.com/PavelBradnitski/team-2-be/document-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/document-service/internal/repository"
 	"gitlab.ihub-2pmgames.by/it-camp-2025/team-1-auth-definitions/roles"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/clients"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/dto"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/repository"
 	"golang.org/x/sync/errgroup"
 )
 

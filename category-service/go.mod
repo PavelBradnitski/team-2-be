@@ -1,4 +1,4 @@
-module gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/category-service
+module github.com/PavelBradnitski/team-2-be/category-service
 
 go 1.24.1
 

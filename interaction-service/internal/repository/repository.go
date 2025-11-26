@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/models"
 )
 
 // InteractionRepository определяет методы для взаимодействия с хранилищем данных.

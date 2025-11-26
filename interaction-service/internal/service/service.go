@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"log/slog"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/clients"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/contextkeys"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/clients"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/contextkeys"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/repository"
 )
 
 // InteractionService определяет методы бизнес-логики.

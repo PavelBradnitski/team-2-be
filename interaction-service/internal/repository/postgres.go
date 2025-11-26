@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/PavelBradnitski/team-2-be/interaction-service/internal/models"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/interaction-service/internal/models"
 )
 
 // ErrNotFound означает, что запрашиваемый ресурс не найден в хранилище.

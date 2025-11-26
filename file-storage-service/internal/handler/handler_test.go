@@ -19,8 +19,8 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/dto"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/file-storage-service/internal/service"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/dto"
+	"github.com/PavelBradnitski/team-2-be/file-storage-service/internal/service"
 )
 
 // setupTest создает окружение для теста: мок сервиса, хендлер и gin-роутер.

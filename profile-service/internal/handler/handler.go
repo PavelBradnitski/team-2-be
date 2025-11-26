@@ -9,12 +9,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	_ "github.com/PavelBradnitski/team-2-be/profile-service/docs"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/dto"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/repository"
+	"github.com/PavelBradnitski/team-2-be/profile-service/internal/service"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
-	_ "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/docs"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/dto"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/repository"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/profile-service/internal/service"
 )
 
 type Handler struct {

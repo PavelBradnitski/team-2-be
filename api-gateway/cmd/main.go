@@ -8,9 +8,9 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/api-gateway/internal/config"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/api-gateway/internal/middleware"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/api-gateway/internal/proxy"
+	"github.com/PavelBradnitski/team-2-be/api-gateway/internal/config"
+	"github.com/PavelBradnitski/team-2-be/api-gateway/internal/middleware"
+	"github.com/PavelBradnitski/team-2-be/api-gateway/internal/proxy"
 )
 
 func main() {

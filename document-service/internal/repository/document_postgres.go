@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"strings"
 
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/document-service/internal/models"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"

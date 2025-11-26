@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/PavelBradnitski/team-2-be/document-service/internal/clients"
+	clientMocks "github.com/PavelBradnitski/team-2-be/document-service/internal/clients/mocks"
+	"github.com/PavelBradnitski/team-2-be/document-service/internal/dto"
+	"github.com/PavelBradnitski/team-2-be/document-service/internal/models"
+	"github.com/PavelBradnitski/team-2-be/document-service/internal/repository"
+	repoMocks "github.com/PavelBradnitski/team-2-be/document-service/internal/repository/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/clients"
-	clientMocks "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/clients/mocks"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/dto"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/models"
-	"gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/repository"
-	repoMocks "gitlab.ihub-2pmgames.by/it-camp-2025/team-2-be/document-service/internal/repository/mocks"
 	gomock "go.uber.org/mock/gomock"
 )
 
